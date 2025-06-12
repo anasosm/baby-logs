@@ -20,7 +20,7 @@ interface BabyLog {
 
 interface LogsTableProps {
   logs: BabyLog[]
-  onEditLog: (log: BabyLog) => void
+  onEditLog?: (log: BabyLog) => void
 }
 
 export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
@@ -39,7 +39,7 @@ export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
   const formatDateTime = formatDateTimeFrench
 
   if (sortedLogs.length === 0) {
-    return <div className="text-center py-8 text-gray-500">Aucun log enregistré pour ce bébé</div>
+    return <div className="text-center py-8 text-gray-500 dark:text-gray-400">Aucun log enregistré pour ce bébé</div>
   }
 
   return (
@@ -47,15 +47,15 @@ export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Date</TableHead>
-            <TableHead>Heure</TableHead>
-            <TableHead>Lait (ml)</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Poids (g)</TableHead>
-            <TableHead className="text-center">Pipi</TableHead>
-            <TableHead className="text-center">Caca</TableHead>
-            <TableHead>Remarque</TableHead>
-            <TableHead className="text-center">Actions</TableHead>
+            <TableHead className="dark:text-gray-300">Date</TableHead>
+            <TableHead className="dark:text-gray-300">Heure</TableHead>
+            <TableHead className="dark:text-gray-300">Lait (ml)</TableHead>
+            <TableHead className="dark:text-gray-300">Type</TableHead>
+            <TableHead className="dark:text-gray-300">Poids (g)</TableHead>
+            <TableHead className="text-center dark:text-gray-300">Pipi</TableHead>
+            <TableHead className="text-center dark:text-gray-300">Caca</TableHead>
+            <TableHead className="dark:text-gray-300">Remarque</TableHead>
+            {onEditLog && <TableHead className="text-center dark:text-gray-300">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -64,10 +64,12 @@ export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
               try {
                 const { date, time } = formatDateTime(log.timestamp)
                 return (
-                  <TableRow key={log.id}>
-                    <TableCell className="font-medium">{date}</TableCell>
-                    <TableCell>{time}</TableCell>
-                    <TableCell>{log.milkQuantity > 0 ? `${log.milkQuantity} ml` : "-"}</TableCell>
+                  <TableRow key={log.id} className="dark:border-gray-700">
+                    <TableCell className="font-medium dark:text-gray-100">{date}</TableCell>
+                    <TableCell className="dark:text-gray-100">{time}</TableCell>
+                    <TableCell className="dark:text-gray-100">
+                      {log.milkQuantity > 0 ? `${log.milkQuantity} ml` : "-"}
+                    </TableCell>
                     <TableCell>
                       {log.milkQuantity > 0 && (
                         <Badge variant={log.milkType === "maternel" ? "default" : "secondary"}>
@@ -75,7 +77,7 @@ export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell>{log.poids > 0 ? `${log.poids} g` : "-"}</TableCell>
+                    <TableCell className="dark:text-gray-100">{log.poids > 0 ? `${log.poids} g` : "-"}</TableCell>
                     <TableCell className="text-center">
                       {log.pipi ? (
                         <Check className="h-4 w-4 text-green-600 mx-auto" />
@@ -92,16 +94,18 @@ export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
                     </TableCell>
                     <TableCell className="max-w-xs">
                       {log.remarque && (
-                        <span className="text-sm text-gray-600 italic">
+                        <span className="text-sm text-gray-600 dark:text-gray-300 italic">
                           {log.remarque.length > 50 ? `${log.remarque.substring(0, 50)}...` : log.remarque}
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-center">
-                      <Button variant="ghost" size="sm" onClick={() => onEditLog(log)} className="h-8 w-8 p-0">
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
+                    {onEditLog && (
+                      <TableCell className="text-center">
+                        <Button variant="ghost" size="sm" onClick={() => onEditLog(log)} className="h-8 w-8 p-0">
+                          <Edit2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 )
               } catch (error) {

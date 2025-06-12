@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft, Copy, Check } from "lucide-react"
+import { ArrowLeft, Copy, Check, Bug, Crown, UserCheck, Users } from "lucide-react"
 import BabyManager from "@/components/baby-manager"
 import LogsTable from "@/components/logs-table"
 import AddLogForm from "@/components/add-log-form"
@@ -38,6 +38,8 @@ interface Room {
   id: string
   code: string
   owner_email: string
+  access_type: string
+  is_owner: boolean
   babies: { [key: string]: Baby }
 }
 
@@ -117,6 +119,9 @@ export default function RoomPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [mounted, setMounted] = useState(false)
+  const [debugInfo, setDebugInfo] = useState<string | null>(null)
+  const [showDebugDetails, setShowDebugDetails] = useState(false)
+  const [debugDetails, setDebugDetails] = useState<any[]>([])
 
   useEffect(() => {
     setMounted(true)
@@ -133,93 +138,154 @@ export default function RoomPage() {
     loadRoom()
   }, [user, roomCode, mounted])
 
+  const runRoomDiagnostic = async () => {
+    if (!user || !roomCode) return
+
+    try {
+      console.log("🔍 Diagnostic room pour:", roomCode, "user:", user.email)
+
+      const { data: diagnosticData, error: diagnosticError } = await supabase.rpc("diagnose_babies_and_logs", {
+        test_email: user.email,
+        test_room_code: roomCode,
+      })
+
+      if (diagnosticError) {
+        console.error("❌ Erreur diagnostic room:", diagnosticError)
+        setDebugDetails([
+          { step: "Erreur", result: diagnosticError.message, details: "Impossible de lancer le diagnostic" },
+        ])
+      } else {
+        console.log("📊 Résultats diagnostic room:", diagnosticData)
+        setDebugDetails(diagnosticData || [])
+      }
+
+      setShowDebugDetails(true)
+    } catch (error) {
+      console.error("💥 Erreur diagnostic room:", error)
+      setDebugDetails([{ step: "Erreur", result: error.message, details: "Erreur inattendue" }])
+      setShowDebugDetails(true)
+    }
+  }
+
   const loadRoom = async () => {
     if (!user) return
 
     try {
       setError(null)
-      console.log("Loading room:", roomCode, "for user:", user.email)
+      console.log("🔍 Chargement room:", roomCode, "pour user:", user.email)
 
       // Définir le contexte utilisateur
       await setUserContext(user.email)
 
-      // Charger la room
-      const { data: roomData, error: roomError } = await supabase
-        .from("rooms")
-        .select("*")
-        .eq("code", roomCode)
-        .eq("owner_email", user.email)
-        .single()
+      // Vérifier l'accès à la room avec les nouveaux noms de paramètres
+      const { data: accessData, error: accessError } = await supabase.rpc("check_room_access", {
+        p_room_code: roomCode,
+        p_user_email: user.email,
+      })
 
-      if (roomError || !roomData) {
-        setError("Room non trouvée ou accès non autorisé")
+      if (accessError) {
+        console.error("❌ Erreur vérification accès:", accessError)
+        setError("Erreur lors de la vérification d'accès")
         return
       }
 
-      // Charger les bébés
-      const { data: babiesData } = await supabase.from("babies").select("*").eq("room_id", roomData.id)
-
-      // Charger les logs
-      const babyIds = babiesData?.map((b) => b.id) || []
-      let logsData = []
-
-      if (babyIds.length > 0) {
-        const { data: fetchedLogs } = await supabase
-          .from("logs")
-          .select("*")
-          .in("baby_id", babyIds)
-          .order("timestamp", { ascending: false })
-
-        logsData = fetchedLogs || []
+      if (!accessData || accessData.length === 0) {
+        setError("Room non trouvée")
+        return
       }
 
-      // Organiser les données
-      const babies: { [key: string]: Baby } = {}
-      babiesData?.forEach((baby) => {
-        babies[baby.id] = {
-          id: baby.id,
-          name: baby.name,
-          dateNaissance: baby.date_naissance,
-          semainesGestation: baby.semaines_gestation,
-          logs: logsData
-            .filter((log) => log.baby_id === baby.id)
-            .map((log) => ({
-              id: log.id,
-              timestamp: log.timestamp,
-              milkQuantity: log.milk_quantity || 0,
-              milkType: log.milk_type || "maternel",
-              pipi: log.pipi || false,
-              caca: log.caca || false,
-              remarque: log.remarque || "",
-              poids: log.poids || 0,
-            })),
+      const access = accessData[0]
+      console.log("🔐 Accès vérifié:", access)
+
+      if (!access.has_access) {
+        setError("Accès non autorisé à cette room")
+        return
+      }
+
+      // Charger les données complètes de la room
+      try {
+        const { data: completeData, error: completeError } = await supabase.rpc("get_room_complete_data", {
+          p_room_code: roomCode,
+          p_user_email: user.email,
+        })
+
+        if (!completeError && completeData && completeData.length > 0) {
+          console.log("✅ Données complètes récupérées:", completeData)
+
+          // Organiser les données
+          const roomData = completeData[0]
+          const babies: { [key: string]: Baby } = {}
+
+          completeData.forEach((row) => {
+            if (row.baby_id) {
+              if (!babies[row.baby_id]) {
+                babies[row.baby_id] = {
+                  id: row.baby_id,
+                  name: row.baby_name,
+                  dateNaissance: row.baby_date_naissance,
+                  semainesGestation: row.baby_semaines_gestation,
+                  logs: [],
+                }
+              }
+
+              if (row.log_id) {
+                babies[row.baby_id].logs.push({
+                  id: row.log_id,
+                  timestamp: row.log_timestamp,
+                  milkQuantity: row.log_milk_quantity || 0,
+                  milkType: row.log_milk_type || "maternel",
+                  pipi: row.log_pipi || false,
+                  caca: row.log_caca || false,
+                  remarque: row.log_remarque || "",
+                  poids: row.log_poids || 0,
+                })
+              }
+            }
+          })
+
+          setRoom({
+            id: roomData.room_id,
+            code: roomData.room_code_out,
+            owner_email: roomData.room_owner_email,
+            access_type: access.access_type,
+            is_owner: access.access_type === "owner",
+            babies,
+          })
+
+          // Sélectionner le premier bébé
+          const babyIds = Object.keys(babies)
+          if (babyIds.length > 0) {
+            setSelectedBabyId(babyIds[0])
+          }
+
+          setDebugInfo(`Room chargée avec ${Object.keys(babies).length} bébé(s) - Accès: ${access.access_type}`)
+          setIsLoading(false)
+          return
+        } else {
+          console.log("⚠️ Fonction complète échouée:", completeError)
         }
-      })
-
-      setRoom({
-        id: roomData.id,
-        code: roomData.code,
-        owner_email: roomData.owner_email,
-        babies,
-      })
-
-      // Sélectionner le premier bébé
-      const babyIds2 = Object.keys(babies)
-      if (babyIds2.length > 0) {
-        setSelectedBabyId(babyIds2[0])
+      } catch (completeErr) {
+        console.log("⚠️ Fonction complète non disponible:", completeErr)
       }
+
+      // Fallback: chargement basique
+      setRoom({
+        id: access.room_id,
+        code: roomCode,
+        owner_email: access.owner_email,
+        access_type: access.access_type,
+        is_owner: access.access_type === "owner",
+        babies: {},
+      })
+
+      setDebugInfo(`Room chargée (basique) - Accès: ${access.access_type}`)
     } catch (error) {
-      console.error("Error loading room:", error)
+      console.error("💥 Erreur chargement room:", error)
       setError(`Erreur lors du chargement: ${error.message}`)
     } finally {
       setIsLoading(false)
     }
   }
-
-  useEffect(() => {
-    if (!user) return
-    loadRoom()
-  }, [user, roomCode])
 
   const copyRoomCode = async () => {
     try {
@@ -234,10 +300,15 @@ export default function RoomPage() {
   const addBaby = async (name: string) => {
     if (!room || !user) return
 
+    // Vérifier les permissions
+    if (!room.is_owner && room.access_type !== "editor") {
+      alert("Vous n'avez pas les permissions pour ajouter un bébé")
+      return
+    }
+
     try {
       console.log("Adding baby:", name, "to room:", room.id, "for user:", user.email)
 
-      // Utiliser uniquement la fonction SQL sécurisée
       const { data, error } = await supabase.rpc("create_baby_simple", {
         p_room_id: room.id,
         p_name: name,
@@ -260,7 +331,6 @@ export default function RoomPage() {
 
       console.log("Baby created successfully with function:", result)
 
-      // Créer le bébé directement avec les données retournées par la fonction
       const baby: Baby = {
         id: result.baby_id,
         name: result.baby_name || name,
@@ -269,42 +339,12 @@ export default function RoomPage() {
         logs: [],
       }
 
-      // Mettre à jour l'état immédiatement
       setRoom({
         ...room,
         babies: { ...room.babies, [baby.id]: baby },
       })
       setSelectedBabyId(baby.id)
       console.log("Baby added successfully:", baby)
-
-      // Optionnel : essayer de récupérer les données complètes en arrière-plan
-      setTimeout(async () => {
-        try {
-          const { data: babyDataArray } = await supabase.from("babies").select("*").eq("id", result.baby_id)
-
-          if (babyDataArray && babyDataArray.length > 0) {
-            const babyData = babyDataArray[0]
-            const updatedBaby: Baby = {
-              id: babyData.id,
-              name: babyData.name,
-              dateNaissance: babyData.date_naissance,
-              semainesGestation: babyData.semaines_gestation,
-              logs: baby.logs, // Garder les logs existants
-            }
-
-            setRoom((currentRoom) => {
-              if (!currentRoom) return currentRoom
-              return {
-                ...currentRoom,
-                babies: { ...currentRoom.babies, [updatedBaby.id]: updatedBaby },
-              }
-            })
-            console.log("Baby data updated with complete info:", updatedBaby)
-          }
-        } catch (error) {
-          console.log("Background fetch failed, but baby is already created:", error)
-        }
-      }, 1000)
     } catch (error) {
       console.error("Error adding baby:", error)
       alert(`Erreur lors de l'ajout du bébé: ${error.message}`)
@@ -314,10 +354,15 @@ export default function RoomPage() {
   const addLog = async (log: Omit<BabyLog, "id">) => {
     if (!room || !selectedBabyId || !user) return
 
+    // Vérifier les permissions
+    if (!room.is_owner && room.access_type !== "editor") {
+      alert("Vous n'avez pas les permissions pour ajouter un log")
+      return
+    }
+
     try {
       console.log("Adding log for baby:", selectedBabyId, "by user:", user.email)
 
-      // Utiliser uniquement la fonction SQL sécurisée
       const { data, error } = await supabase.rpc("create_log_simple", {
         p_baby_id: selectedBabyId,
         p_timestamp: log.timestamp,
@@ -346,7 +391,6 @@ export default function RoomPage() {
 
       console.log("Log created successfully with function:", result)
 
-      // Créer le log directement avec les données fournies
       const newLog: BabyLog = {
         id: result.log_id,
         timestamp: log.timestamp,
@@ -358,7 +402,6 @@ export default function RoomPage() {
         poids: log.poids,
       }
 
-      // Mettre à jour l'état immédiatement
       const updatedBaby = {
         ...room.babies[selectedBabyId],
         logs: [newLog, ...room.babies[selectedBabyId].logs],
@@ -369,47 +412,6 @@ export default function RoomPage() {
         babies: { ...room.babies, [selectedBabyId]: updatedBaby },
       })
       console.log("Log added successfully")
-
-      // Optionnel : essayer de récupérer les données complètes en arrière-plan
-      setTimeout(async () => {
-        try {
-          const { data: logDataArray } = await supabase.from("logs").select("*").eq("id", result.log_id)
-
-          if (logDataArray && logDataArray.length > 0) {
-            const logData = logDataArray[0]
-            const updatedLogFromDB: BabyLog = {
-              id: logData.id,
-              timestamp: logData.timestamp,
-              milkQuantity: logData.milk_quantity,
-              milkType: logData.milk_type,
-              pipi: logData.pipi,
-              caca: logData.caca,
-              remarque: logData.remarque,
-              poids: logData.poids,
-            }
-
-            setRoom((currentRoom) => {
-              if (!currentRoom || !selectedBabyId) return currentRoom
-              const currentBaby = currentRoom.babies[selectedBabyId]
-              if (!currentBaby) return currentRoom
-
-              return {
-                ...currentRoom,
-                babies: {
-                  ...currentRoom.babies,
-                  [selectedBabyId]: {
-                    ...currentBaby,
-                    logs: currentBaby.logs.map((l) => (l.id === result.log_id ? updatedLogFromDB : l)),
-                  },
-                },
-              }
-            })
-            console.log("Log data updated with complete info:", updatedLogFromDB)
-          }
-        } catch (error) {
-          console.log("Background fetch failed, but log is already created:", error)
-        }
-      }, 1000)
     } catch (error) {
       console.error("Error adding log:", error)
       alert(`Erreur lors de l'ajout du log: ${error.message}`)
@@ -418,6 +420,12 @@ export default function RoomPage() {
 
   const updateLog = async (updatedLog: BabyLog) => {
     if (!room || !selectedBabyId || !user) return
+
+    // Vérifier les permissions
+    if (!room.is_owner && room.access_type !== "editor") {
+      alert("Vous n'avez pas les permissions pour modifier un log")
+      return
+    }
 
     try {
       const { data, error } = await supabase.rpc("update_log_simple", {
@@ -455,6 +463,12 @@ export default function RoomPage() {
   const updateBaby = async (updatedBaby: Baby) => {
     if (!room || !user) return
 
+    // Vérifier les permissions
+    if (!room.is_owner && room.access_type !== "editor") {
+      alert("Vous n'avez pas les permissions pour modifier un bébé")
+      return
+    }
+
     try {
       const { data, error } = await supabase.rpc("update_baby_simple", {
         p_baby_id: updatedBaby.id,
@@ -482,6 +496,12 @@ export default function RoomPage() {
   const deleteBaby = async (babyId: string) => {
     if (!room || !user) return
 
+    // Vérifier les permissions
+    if (!room.is_owner && room.access_type !== "editor") {
+      alert("Vous n'avez pas les permissions pour supprimer un bébé")
+      return
+    }
+
     try {
       const { data, error } = await supabase.rpc("delete_baby_simple", {
         p_baby_id: babyId,
@@ -504,6 +524,18 @@ export default function RoomPage() {
       console.error("Error deleting baby:", error)
       alert("Erreur lors de la suppression du bébé")
     }
+  }
+
+  const getAccessIcon = (accessType: string, isOwner: boolean) => {
+    if (isOwner) return <Crown className="h-4 w-4 text-yellow-500" />
+    if (accessType === "editor") return <UserCheck className="h-4 w-4 text-green-500" />
+    return <Users className="h-4 w-4 text-blue-500" />
+  }
+
+  const getAccessLabel = (accessType: string, isOwner: boolean) => {
+    if (isOwner) return "Propriétaire"
+    if (accessType === "editor") return "Éditeur"
+    return "Lecteur"
   }
 
   if (!mounted) {
@@ -545,6 +577,7 @@ export default function RoomPage() {
 
   const babies = Object.values(room.babies)
   const selectedBaby = selectedBabyId ? room.babies[selectedBabyId] : null
+  const canEdit = room.is_owner || room.access_type === "editor"
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
@@ -561,9 +594,15 @@ export default function RoomPage() {
           </Button>
 
           <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="font-mono text-sm px-3 py-1 dark:bg-gray-700 dark:text-gray-100">
-              {roomCode}
-            </Badge>
+            <div className="flex items-center gap-2">
+              {getAccessIcon(room.access_type, room.is_owner)}
+              <Badge variant="secondary" className="font-mono text-sm px-3 py-1 dark:bg-gray-700 dark:text-gray-100">
+                {roomCode}
+              </Badge>
+              <Badge variant="outline" className="text-xs">
+                {getAccessLabel(room.access_type, room.is_owner)}
+              </Badge>
+            </div>
             <Button
               variant="outline"
               size="sm"
@@ -573,9 +612,50 @@ export default function RoomPage() {
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? "Copié!" : "Copier"}
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={runRoomDiagnostic}
+              className="dark:text-gray-100"
+              title="Diagnostic room"
+            >
+              <Bug className="h-4 w-4" />
+            </Button>
             <ThemeToggle />
           </div>
         </div>
+
+        {debugInfo && (
+          <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 text-sm rounded border border-blue-200 dark:border-blue-800">
+            <strong>Debug:</strong> {debugInfo}
+          </div>
+        )}
+
+        {showDebugDetails && (
+          <Card className="mb-4 dark:bg-gray-800 dark:border-gray-700">
+            <CardHeader>
+              <CardTitle className="text-sm dark:text-gray-100">Diagnostic Room</CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowDebugDetails(false)}
+                className="absolute top-2 right-2"
+              >
+                ✕
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2 text-xs">
+                {debugDetails.map((detail, index) => (
+                  <div key={index} className="flex justify-between">
+                    <span className="font-medium">{detail.step}:</span>
+                    <span className="text-gray-600 dark:text-gray-300">{detail.result}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Baby Management */}
         <Card className="mb-6 dark:bg-gray-800 dark:border-gray-700">
@@ -587,8 +667,8 @@ export default function RoomPage() {
               babies={babies}
               selectedBabyId={selectedBabyId}
               onSelectBaby={setSelectedBabyId}
-              onAddBaby={addBaby}
-              onEditBaby={setEditingBaby}
+              onAddBaby={canEdit ? addBaby : undefined}
+              onEditBaby={canEdit ? setEditingBaby : undefined}
             />
           </CardContent>
         </Card>
@@ -596,39 +676,59 @@ export default function RoomPage() {
         {/* Logs Section */}
         {selectedBaby ? (
           <div className="space-y-6">
-            {editingBaby ? (
+            {editingBaby && canEdit ? (
               <BabyInfoForm
                 baby={editingBaby}
                 onUpdateBaby={updateBaby}
                 onDeleteBaby={deleteBaby}
                 onCancel={() => setEditingBaby(null)}
               />
-            ) : editingLog ? (
+            ) : editingLog && canEdit ? (
               <EditLogForm log={editingLog} onUpdateLog={updateLog} onCancel={() => setEditingLog(null)} />
             ) : (
               <>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  <div className="lg:col-span-2">
-                    <Card className="dark:bg-gray-800 dark:border-gray-700">
-                      <CardHeader>
-                        <CardTitle className="dark:text-gray-100">Ajouter un log pour {selectedBaby.name}</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <AddLogForm onAddLog={addLog} />
-                      </CardContent>
-                    </Card>
+                {canEdit && (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2">
+                      <Card className="dark:bg-gray-800 dark:border-gray-700">
+                        <CardHeader>
+                          <CardTitle className="dark:text-gray-100">Ajouter un log pour {selectedBaby.name}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <AddLogForm onAddLog={addLog} />
+                        </CardContent>
+                      </Card>
+                    </div>
+                    <div>
+                      <SimpleHealthIndicator baby={selectedBaby} />
+                    </div>
                   </div>
-                  <div>
-                    <SimpleHealthIndicator baby={selectedBaby} />
+                )}
+
+                {!canEdit && (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2">
+                      <Card className="dark:bg-gray-800 dark:border-gray-700">
+                        <CardContent className="text-center py-12">
+                          <p className="text-gray-500 dark:text-gray-400 mb-4">Mode lecture seule</p>
+                          <p className="text-sm text-gray-400 dark:text-gray-500">
+                            Vous pouvez consulter les logs mais pas en ajouter de nouveaux
+                          </p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                    <div>
+                      <SimpleHealthIndicator baby={selectedBaby} />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <Card className="dark:bg-gray-800 dark:border-gray-700">
                   <CardHeader>
                     <CardTitle className="dark:text-gray-100">Historique des logs - {selectedBaby.name}</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <LogsTable logs={selectedBaby.logs} onEditLog={setEditingLog} />
+                    <LogsTable logs={selectedBaby.logs} onEditLog={canEdit ? setEditingLog : undefined} />
                   </CardContent>
                 </Card>
               </>
@@ -638,9 +738,15 @@ export default function RoomPage() {
           <Card className="dark:bg-gray-800 dark:border-gray-700">
             <CardContent className="text-center py-12">
               <p className="text-gray-500 dark:text-gray-400 mb-4">Aucun bébé ajouté pour le moment</p>
-              <p className="text-sm text-gray-400 dark:text-gray-500">
-                Ajoutez un bébé pour commencer à enregistrer ses activités
-              </p>
+              {canEdit ? (
+                <p className="text-sm text-gray-400 dark:text-gray-500">
+                  Ajoutez un bébé pour commencer à enregistrer ses activités
+                </p>
+              ) : (
+                <p className="text-sm text-gray-400 dark:text-gray-500">
+                  Le propriétaire de cette room n'a pas encore ajouté de bébé
+                </p>
+              )}
             </CardContent>
           </Card>
         ) : null}
