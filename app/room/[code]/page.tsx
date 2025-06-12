@@ -659,7 +659,6 @@ export default function RoomPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <Button
-            variant="ghost"
             onClick={() => router.push("/")}
             className="flex items-center gap-2 dark:text-gray-100 dark:hover:bg-gray-800"
           >
@@ -668,28 +667,10 @@ export default function RoomPage() {
           </Button>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2">
-              {getAccessIcon(room.access_type, room.is_owner)}
-              <div className="flex flex-col items-center">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm dark:text-gray-100">{room.name}</span>
-                  {room.is_owner && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setRoomNameDialogOpen(true)}
-                      className="h-6 w-6 p-0 text-blue-500 hover:text-blue-700"
-                      title="Modifier le nom"
-                    >
-                      <Edit2 className="h-3 w-3" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <Badge variant="secondary" className="font-mono text-xs px-2 py-0 dark:bg-gray-700 dark:text-gray-100">
+            
+            <Badge variant="secondary" className="font-mono text-xs px-2 py-0 dark:bg-gray-700 dark:text-gray-100">
                 {roomCode}
-              </Badge>
-            </div>
+            </Badge>
             <Button
               variant="outline"
               size="sm"
@@ -699,6 +680,7 @@ export default function RoomPage() {
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? "Copié!" : "Copier"}
             </Button>
+            {/*
             <Button
               variant="ghost"
               size="sm"
@@ -708,15 +690,36 @@ export default function RoomPage() {
             >
               <Bug className="h-4 w-4" />
             </Button>
+            */}
             <ThemeToggle />
           </div>
         </div>
 
-        {debugInfo && (
+       <div className="flex items-center gap-2 text-2xl font-bold text-gray-800 dark:text-white mb-6">
+          {getAccessIcon(room.access_type, room.is_owner)}
+          <div className="flex flex-col items-center">
+            <div className="flex items-center gap-2">
+              <span>{room.name}</span>
+              {room.is_owner && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRoomNameDialogOpen(true)}
+                  className="h-6 w-6 p-0 text-blue-500 hover:text-blue-700"
+                  title="Modifier le nom"
+                >
+                  <Edit2 className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/*debugInfo && (
           <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 text-sm rounded border border-blue-200 dark:border-blue-800">
             <strong>Debug:</strong> {debugInfo}
           </div>
-        )}
+        )*/}
 
         {showDebugDetails && (
           <Card className="mb-4 dark:bg-gray-800 dark:border-gray-700">
@@ -747,7 +750,7 @@ export default function RoomPage() {
         {/* Baby Management */}
         <Card className="mb-6 dark:bg-gray-800 dark:border-gray-700">
           <CardHeader>
-            <CardTitle className="dark:text-gray-100">Gestion des bébés</CardTitle>
+            <CardTitle className="dark:text-gray-100">Mes bébés</CardTitle>
           </CardHeader>
           <CardContent>
             <BabyManager
@@ -779,33 +782,23 @@ export default function RoomPage() {
               />
             ) : (
               <>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  <div className="lg:col-span-2">
-                    <Card className="dark:bg-gray-800 dark:border-gray-700">
-                      <CardHeader className="flex flex-row items-center justify-between">
-                        <CardTitle className="dark:text-gray-100">Logs pour {selectedBaby.name}</CardTitle>
-                        {canEdit && <AddLogDialog onAddLog={addLog} babyName={selectedBaby.name} />}
-                      </CardHeader>
-                      <CardContent>
-                        {!canEdit && (
-                          <div className="text-center py-8">
-                            <p className="text-gray-500 dark:text-gray-400 mb-4">Mode lecture seule</p>
-                            <p className="text-sm text-gray-400 dark:text-gray-500">
-                              Vous pouvez consulter les logs mais pas en ajouter de nouveaux
-                            </p>
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </div>
-                  <div>
+                <div>
                     <SimpleHealthIndicator baby={selectedBaby} />
-                  </div>
                 </div>
-
+                <div>
+                  {canEdit && <AddLogDialog onAddLog={addLog} babyName={selectedBaby.name} />}
+                  {!canEdit && (
+                    <div className="text-center py-8">
+                      <p className="text-gray-500 dark:text-gray-400 mb-4">Mode lecture seule</p>
+                      <p className="text-sm text-gray-400 dark:text-gray-500">
+                        Vous pouvez consulter les logs mais pas en ajouter de nouveaux
+                      </p>
+                    </div>
+                  )}
+                </div>
                 <Card className="dark:bg-gray-800 dark:border-gray-700">
                   <CardHeader>
-                    <CardTitle className="dark:text-gray-100">Historique des logs - {selectedBaby.name}</CardTitle>
+                    <CardTitle className="dark:text-gray-100">Logs d’activités ({selectedBaby.name})</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <LogsTable logs={selectedBaby.logs} onEditLog={canEdit ? setEditingLog : undefined} />

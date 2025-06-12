@@ -66,9 +66,6 @@ export default function AddLogForm({ onAddLog }: AddLogFormProps) {
     <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            
-          </div>
           <div>
             <Label htmlFor="timestamp">Date et heure</Label>
             <div className="flex gap-2">
@@ -89,7 +86,6 @@ export default function AddLogForm({ onAddLog }: AddLogFormProps) {
               </Button>
             </div>
           </div>
-
           <div>
             <Label htmlFor="milkQuantity">Quantité de lait (ml)</Label>
             <Input

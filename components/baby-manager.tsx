@@ -37,7 +37,6 @@ export default function BabyManager({ babies, selectedBabyId, onSelectBaby, onAd
       {/* Existing babies */}
       {babies.length > 0 && (
         <div>
-          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Sélectionner un bébé :</h3>
           <div className="flex flex-wrap gap-2">
             {babies.map((baby) => (
               <div key={baby.id} className="flex items-center gap-1">
@@ -63,7 +62,6 @@ export default function BabyManager({ babies, selectedBabyId, onSelectBaby, onAd
       {/* Add new baby */}
       {onAddBaby && (
         <div>
-          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Ajouter un bébé :</h3>
           {isAdding ? (
             <div className="flex gap-2">
               <Input

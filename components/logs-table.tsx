@@ -1,9 +1,11 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
+import { useState } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Check, X, Edit2 } from "lucide-react"
+import { Edit2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import { formatDateTimeFrench } from "@/utils/date-helpers"
 
 interface BabyLog {
@@ -19,150 +21,143 @@ interface BabyLog {
 
 interface LogsTableProps {
   logs: BabyLog[]
-  onEditLog?: (log: BabyLog) => void
+  onEditLog: (log: BabyLog) => void
+  onDeleteLog: (log: BabyLog) => void
 }
 
-interface DayGroup {
-  date: string
-  logs: BabyLog[]
-  totals: {
-    milk: number
-    pipi: number
-    caca: number
+// Fonction pour grouper les logs par jour
+function groupLogsByDay(logs: BabyLog[]) {
+  const grouped: Record<string, BabyLog[]> = {}
+
+  logs.forEach((log) => {
+    // Extraire la date (sans l'heure)
+    const date = log.timestamp.split("T")[0]
+
+    if (!grouped[date]) {
+      grouped[date] = []
+    }
+
+    grouped[date].push(log)
+  })
+
+  // Trier les jours par ordre décroissant (plus récent d'abord)
+  return Object.entries(grouped)
+    .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
+    .map(([date, logs]) => ({
+      date,
+      logs: logs.sort((a, b) => b.timestamp.localeCompare(a.timestamp)), // Trier les logs par heure décroissante
+      totals: {
+        milk: logs.reduce((sum, log) => sum + (log.milkQuantity || 0), 0),
+        pipi: logs.filter((log) => log.pipi).length,
+        caca: logs.filter((log) => log.caca).length,
+      },
+    }))
+}
+
+// Fonction pour formater la date en français
+function formatDateFrench(dateStr: string) {
+  const date = new Date(dateStr)
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   }
+  return date.toLocaleDateString("fr-FR", options)
 }
 
-export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
-  // Vérifier que logs est un tableau valide
-  const validLogs = Array.isArray(logs) ? logs.filter((log) => log && typeof log === "object") : []
+export default function LogsTable({ logs, onEditLog, onDeleteLog }: LogsTableProps) {
+  const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({})
 
-  // Trier les logs valides par timestamp décroissant
-  const sortedLogs = [...validLogs].sort((a, b) => {
-    try {
-      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    } catch (e) {
-      return 0
-    }
-  })
+  const groupedLogs = groupLogsByDay(logs)
 
-  // Grouper les logs par jour
-  const groupedByDay: DayGroup[] = []
-  const dayMap = new Map<string, DayGroup>()
+  // Initialiser tous les jours comme étant développés par défaut
+  if (Object.keys(expandedDays).length === 0 && groupedLogs.length > 0) {
+    const initialState: Record<string, boolean> = {}
+    groupedLogs.forEach((group) => {
+      initialState[group.date] = true
+    })
+    setExpandedDays(initialState)
+  }
 
-  sortedLogs.forEach((log) => {
-    try {
-      const { date } = formatDateTimeFrench(log.timestamp)
+  const toggleDay = (date: string) => {
+    setExpandedDays((prev) => ({
+      ...prev,
+      [date]: !prev[date],
+    }))
+  }
 
-      if (!dayMap.has(date)) {
-        const dayGroup: DayGroup = {
-          date,
-          logs: [],
-          totals: {
-            milk: 0,
-            pipi: 0,
-            caca: 0,
-          },
-        }
-        dayMap.set(date, dayGroup)
-        groupedByDay.push(dayGroup)
-      }
-
-      const dayGroup = dayMap.get(date)!
-      dayGroup.logs.push(log)
-
-      // Calculer les totaux
-      dayGroup.totals.milk += log.milkQuantity || 0
-      dayGroup.totals.pipi += log.pipi ? 1 : 0
-      dayGroup.totals.caca += log.caca ? 1 : 0
-    } catch (error) {
-      console.error("Error processing log:", error)
-    }
-  })
-
-  if (groupedByDay.length === 0) {
-    return <div className="text-center py-8 text-gray-500 dark:text-gray-400">Aucun log enregistré pour ce bébé</div>
+  if (logs.length === 0) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <p className="text-center text-muted-foreground">Aucun log pour le moment</p>
+        </CardContent>
+      </Card>
+    )
   }
 
   return (
     <div className="space-y-6">
-      {groupedByDay.map((dayGroup) => (
-        <div key={dayGroup.date} className="space-y-3">
-          {/* En-tête du jour avec totaux */}
-          <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border">
-            <h3 className="font-semibold text-lg dark:text-gray-100">{dayGroup.date}</h3>
-            <div className="flex items-center gap-4 text-sm">
-              <div className="flex items-center gap-2">
-                <span className="text-blue-600 dark:text-blue-400">🍼</span>
-                <span className="dark:text-gray-300">{dayGroup.totals.milk} ml</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-yellow-600 dark:text-yellow-400">💧</span>
-                <span className="dark:text-gray-300">{dayGroup.totals.pipi}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-brown-600 dark:text-orange-400">💩</span>
-                <span className="dark:text-gray-300">{dayGroup.totals.caca}</span>
+      {groupedLogs.map((group) => (
+        <Card key={group.date} className="overflow-hidden">
+          <CardHeader className="bg-primary/10 py-2 px-4 cursor-pointer" onClick={() => toggleDay(group.date)}>
+            <div className="flex justify-between items-center">
+              <CardTitle className="text-lg font-medium">{formatDateFrench(group.date)}</CardTitle>
+              <div className="flex gap-3">
+                <Badge variant="outline" className="bg-blue-100 dark:bg-blue-900">
+                  🍼 {group.totals.milk} ml
+                </Badge>
+                <Badge variant="outline" className="bg-yellow-100 dark:bg-yellow-900">
+                  💧 {group.totals.pipi}
+                </Badge>
+                <Badge variant="outline" className="bg-amber-100 dark:bg-amber-900">
+                  💩 {group.totals.caca}
+                </Badge>
               </div>
             </div>
-          </div>
+          </CardHeader>
 
-          {/* Tableau des logs pour ce jour */}
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="dark:text-gray-300">Heure</TableHead>
-                  <TableHead className="dark:text-gray-300">Lait (ml)</TableHead>
-                  <TableHead className="dark:text-gray-300">Type</TableHead>
-                  <TableHead className="dark:text-gray-300">Poids (g)</TableHead>
-                  <TableHead className="text-center dark:text-gray-300">Pipi</TableHead>
-                  <TableHead className="text-center dark:text-gray-300">Caca</TableHead>
-                  <TableHead className="dark:text-gray-300">Remarque</TableHead>
-                  {onEditLog && <TableHead className="text-center dark:text-gray-300 w-16"></TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {dayGroup.logs.map((log) => {
-                  try {
+          {expandedDays[group.date] && (
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Heure</TableHead>
+                    <TableHead>Lait</TableHead>
+                    <TableHead>Pipi/Caca</TableHead>
+                    <TableHead>Remarque</TableHead>
+                    <TableHead>Poids</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {group.logs.map((log) => {
                     const { time } = formatDateTimeFrench(log.timestamp)
+
                     return (
-                      <TableRow key={log.id} className="dark:border-gray-700">
-                        <TableCell className="font-medium dark:text-gray-100">{time}</TableCell>
-                        <TableCell className="dark:text-gray-100">
-                          {log.milkQuantity > 0 ? `${log.milkQuantity} ml` : "-"}
-                        </TableCell>
+                      <TableRow key={log.id}>
+                        <TableCell>{time}</TableCell>
                         <TableCell>
                           {log.milkQuantity > 0 && (
-                            <Badge variant={log.milkType === "maternel" ? "default" : "secondary"}>
-                              {log.milkType === "maternel" ? "Maternel" : "Formule"}
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="dark:text-gray-100">{log.poids > 0 ? `${log.poids} g` : "-"}</TableCell>
-                        <TableCell className="text-center">
-                          {log.pipi ? (
-                            <Check className="h-4 w-4 text-green-600 mx-auto" />
-                          ) : (
-                            <X className="h-4 w-4 text-gray-300 mx-auto" />
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {log.caca ? (
-                            <Check className="h-4 w-4 text-green-600 mx-auto" />
-                          ) : (
-                            <X className="h-4 w-4 text-gray-300 mx-auto" />
-                          )}
-                        </TableCell>
-                        <TableCell className="max-w-xs">
-                          {log.remarque && (
-                            <span className="text-sm text-gray-600 dark:text-gray-300 italic">
-                              {log.remarque.length > 50 ? `${log.remarque.substring(0, 50)}...` : log.remarque}
+                            <span>
+                              {log.milkQuantity} ml
+                              <br />
+                              <span className="text-xs text-muted-foreground">
+                                {log.milkType === "maternel" ? "Maternel" : "Formule"}
+                              </span>
                             </span>
                           )}
                         </TableCell>
-                        {onEditLog && (
-                          <TableCell className="text-center">
-                            <Button
+                        <TableCell>
+                          {log.pipi && <span className="mr-2">💧</span>}
+                          {log.caca && <span>💩</span>}
+                        </TableCell>
+                        <TableCell className="max-w-[200px] truncate">{log.remarque}</TableCell>
+                        <TableCell>{log.poids > 0 ? `${log.poids} g` : ""}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => onEditLog(log)}
@@ -171,19 +166,16 @@ export default function LogsTable({ logs, onEditLog }: LogsTableProps) {
                             >
                               <Edit2 className="h-4 w-4" />
                             </Button>
-                          </TableCell>
-                        )}
+                          </div>
+                        </TableCell>
                       </TableRow>
                     )
-                  } catch (error) {
-                    console.error("Error rendering log row:", error)
-                    return null
-                  }
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
+                  })}
+                </TableBody>
+              </Table>
+            </CardContent>
+          )}
+        </Card>
       ))}
     </div>
   )
