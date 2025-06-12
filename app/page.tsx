@@ -40,7 +40,7 @@ export default function HomePage() {
         room_code: "",
         user_email: user.email,
       })
-
+      console.log('rooms', rooms)
       if (error) {
         console.error("Error loading rooms with function:", error)
         // Fallback: essayer la méthode directe
