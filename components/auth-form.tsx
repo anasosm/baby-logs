@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Mail, Loader2 } from "lucide-react"
 import { loginOrRegister } from "@/lib/auth"
+import { useT } from "@/lib/i18n"
 
 interface AuthFormProps {
   onSuccess: () => void
@@ -18,6 +19,7 @@ export default function AuthForm({ onSuccess }: AuthFormProps) {
   const [email, setEmail] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const t = useT()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -29,7 +31,7 @@ export default function AuthForm({ onSuccess }: AuthFormProps) {
     if (result.success) {
       onSuccess()
     } else {
-      setError(result.error || "Erreur de connexion")
+      setError(result.error || t("error-loading"))
     }
 
     setIsLoading(false)
@@ -40,22 +42,20 @@ export default function AuthForm({ onSuccess }: AuthFormProps) {
       <CardHeader className="text-center">
         <CardTitle className="flex items-center justify-center gap-2 dark:text-gray-100">
           <Mail className="h-5 w-5" />
-          Connexion
+          {t("login")}
         </CardTitle>
-        <CardDescription className="dark:text-gray-300">
-          Entrez votre email pour accéder à vos baby rooms
-        </CardDescription>
+        <CardDescription className="dark:text-gray-300">{t("track-baby-activities")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <Label htmlFor="email" className="dark:text-gray-200">
-              Email
+              {t("email")}
             </Label>
             <Input
               id="email"
               type="email"
-              placeholder="votre@email.com"
+              placeholder={t("email-placeholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -74,17 +74,15 @@ export default function AuthForm({ onSuccess }: AuthFormProps) {
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Connexion...
+                {t("connecting")}
               </>
             ) : (
-              "Se connecter / S'inscrire"
+              t("login-register")
             )}
           </Button>
         </form>
 
-        <p className="text-xs text-gray-500 dark:text-gray-400 mt-4 text-center">
-          Si c'est votre première visite, un compte sera créé automatiquement
-        </p>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-4 text-center">{t("first-visit-note")}</p>
       </CardContent>
     </Card>
   )

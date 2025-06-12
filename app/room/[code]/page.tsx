@@ -5,14 +5,15 @@ import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft, Copy, Check, Bug, Crown, UserCheck, Users } from "lucide-react"
+import { ArrowLeft, Copy, Check, Bug, Crown, UserCheck, Users, Edit2 } from "lucide-react"
 import BabyManager from "@/components/baby-manager"
 import LogsTable from "@/components/logs-table"
 import AddLogForm from "@/components/add-log-form"
 import BabyInfoForm from "@/components/baby-info-form"
+import RoomNameDialog from "@/components/room-name-dialog"
 import { ThemeToggle } from "@/components/theme-toggle"
 import EditLogForm from "@/components/edit-log-form"
-import { getCurrentUser, setUserContext } from "@/lib/auth"
+import { getCurrentUser, setUserContext } from "@/lib/auth-email"
 import { supabase } from "@/lib/supabase"
 
 interface Baby {
@@ -37,6 +38,7 @@ interface BabyLog {
 interface Room {
   id: string
   code: string
+  name: string
   owner_email: string
   access_type: string
   is_owner: boolean
@@ -122,6 +124,7 @@ export default function RoomPage() {
   const [debugInfo, setDebugInfo] = useState<string | null>(null)
   const [showDebugDetails, setShowDebugDetails] = useState(false)
   const [debugDetails, setDebugDetails] = useState<any[]>([])
+  const [roomNameDialogOpen, setRoomNameDialogOpen] = useState(false)
 
   useEffect(() => {
     setMounted(true)
@@ -246,6 +249,7 @@ export default function RoomPage() {
           setRoom({
             id: roomData.room_id,
             code: roomData.room_code_out,
+            name: roomData.room_name, // Utiliser directement le nom retourné par la fonction
             owner_email: roomData.room_owner_email,
             access_type: access.access_type,
             is_owner: access.access_type === "owner",
@@ -258,7 +262,9 @@ export default function RoomPage() {
             setSelectedBabyId(babyIds[0])
           }
 
-          setDebugInfo(`Room chargée avec ${Object.keys(babies).length} bébé(s) - Accès: ${access.access_type}`)
+          setDebugInfo(
+            `Room "${roomData.room_name}" chargée avec ${Object.keys(babies).length} bébé(s) - Accès: ${access.access_type}`,
+          )
           setIsLoading(false)
           return
         } else {
@@ -268,22 +274,55 @@ export default function RoomPage() {
         console.log("⚠️ Fonction complète non disponible:", completeErr)
       }
 
-      // Fallback: chargement basique
+      // Fallback: chargement basique avec le nom de la room
       setRoom({
         id: access.room_id,
         code: roomCode,
+        name: access.room_name || `Room ${roomCode}`, // Utiliser le nom retourné par check_room_access
         owner_email: access.owner_email,
         access_type: access.access_type,
         is_owner: access.access_type === "owner",
         babies: {},
       })
 
-      setDebugInfo(`Room chargée (basique) - Accès: ${access.access_type}`)
+      setDebugInfo(`Room "${access.room_name || roomCode}" chargée (basique) - Accès: ${access.access_type}`)
     } catch (error) {
       console.error("💥 Erreur chargement room:", error)
       setError(`Erreur lors du chargement: ${error.message}`)
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const updateRoomName = async (newName: string) => {
+    if (!room || !user || !room.is_owner) return
+
+    try {
+      await setUserContext(user.email)
+
+      const { data, error } = await supabase.rpc("update_room_name", {
+        p_room_id: room.id,
+        p_new_name: newName,
+        p_user_email: user.email,
+      })
+
+      if (error) {
+        console.error("❌ Erreur modification nom room:", error)
+        alert("Erreur lors de la modification du nom")
+        return
+      }
+
+      if (data && data.length > 0 && data[0].success) {
+        console.log("✅ Nom de room modifié:", data[0].message)
+        setRoom({ ...room, name: newName })
+        setDebugInfo(`Nom de room modifié: "${newName}"`)
+      } else {
+        const message = data && data.length > 0 ? data[0].message : "Erreur inconnue"
+        alert(message)
+      }
+    } catch (error) {
+      console.error("💥 Erreur modification nom:", error)
+      alert("Erreur lors de la modification du nom")
     }
   }
 
@@ -596,9 +635,25 @@ export default function RoomPage() {
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2">
               {getAccessIcon(room.access_type, room.is_owner)}
-              <Badge variant="secondary" className="font-mono text-sm px-3 py-1 dark:bg-gray-700 dark:text-gray-100">
-                {roomCode}
-              </Badge>
+              <div className="flex flex-col items-center">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-sm dark:text-gray-100">{room.name}</span>
+                  {room.is_owner && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setRoomNameDialogOpen(true)}
+                      className="h-6 w-6 p-0 text-blue-500 hover:text-blue-700"
+                      title="Modifier le nom"
+                    >
+                      <Edit2 className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+                <Badge variant="secondary" className="font-mono text-xs px-2 py-0 dark:bg-gray-700 dark:text-gray-100">
+                  {roomCode}
+                </Badge>
+              </div>
               <Badge variant="outline" className="text-xs">
                 {getAccessLabel(room.access_type, room.is_owner)}
               </Badge>
@@ -750,6 +805,15 @@ export default function RoomPage() {
             </CardContent>
           </Card>
         ) : null}
+
+        <RoomNameDialog
+          open={roomNameDialogOpen}
+          onOpenChange={setRoomNameDialogOpen}
+          onConfirm={updateRoomName}
+          defaultName={room.name}
+          title="Modifier le nom de la room"
+          description="Modifiez le nom de votre room pour l'identifier plus facilement"
+        />
       </div>
     </div>
   )
