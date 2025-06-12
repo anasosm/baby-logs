@@ -58,13 +58,20 @@ export default function AddLogForm({ onAddLog }: AddLogFormProps) {
     setPoids("")
   }
 
+  const setCurrentDateTime = () => {
+    setTimestamp(getCurrentLocalDateTime())
+  }
+
   return (
     <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="timestamp">Date et heure</Label>
+            
+          </div>
+          <div>
+            <Label htmlFor="timestamp">Date et heure</Label>
+            <div className="flex gap-2">
               <Input
                 id="timestamp"
                 type="datetime-local"
@@ -72,21 +79,28 @@ export default function AddLogForm({ onAddLog }: AddLogFormProps) {
                 onChange={(e) => setTimestamp(e.target.value)}
                 required
               />
-            </div>
-
-            <div>
-              <Label htmlFor="milkQuantity">Quantité de lait (ml)</Label>
-              <Input
-                id="milkQuantity"
-                type="number"
-                placeholder="Ex: 120"
-                value={milkQuantity}
-                onChange={(e) => setMilkQuantity(e.target.value)}
-                min="0"
-              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={setCurrentDateTime}
+                className="px-3 whitespace-nowrap"
+              >
+                Now
+              </Button>
             </div>
           </div>
 
+          <div>
+            <Label htmlFor="milkQuantity">Quantité de lait (ml)</Label>
+            <Input
+              id="milkQuantity"
+              type="number"
+              placeholder="Ex: 120"
+              value={milkQuantity}
+              onChange={(e) => setMilkQuantity(e.target.value)}
+              min="0"
+            />
+          </div>
           <div>
             <Label htmlFor="milkType">Type de lait</Label>
             <Select value={milkType} onValueChange={(value: "maternel" | "formule") => setMilkType(value)}>

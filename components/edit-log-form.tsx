@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatDateTimeFrench } from "@/utils/date-helpers"
+import { Trash2 } from "lucide-react"
 
 interface BabyLog {
   id: string
@@ -24,10 +25,11 @@ interface BabyLog {
 interface EditLogFormProps {
   log: BabyLog
   onUpdateLog: (log: BabyLog) => void
+  onDeleteLog?: (logId: string) => void
   onCancel: () => void
 }
 
-export default function EditLogForm({ log, onUpdateLog, onCancel }: EditLogFormProps) {
+export default function EditLogForm({ log, onUpdateLog, onDeleteLog, onCancel }: EditLogFormProps) {
   const [timestamp, setTimestamp] = useState("")
   const [milkQuantity, setMilkQuantity] = useState("")
   const [milkType, setMilkType] = useState<"maternel" | "formule">("maternel")
@@ -64,9 +66,21 @@ export default function EditLogForm({ log, onUpdateLog, onCancel }: EditLogFormP
     onUpdateLog(updatedLog)
   }
 
+  const handleDelete = () => {
+    if (onDeleteLog && confirm("Êtes-vous sûr de vouloir supprimer ce log ?")) {
+      onDeleteLog(log.id)
+    }
+  }
+
   const formatDateTime = (timestamp: string) => {
     const { date, time } = formatDateTimeFrench(timestamp)
     return `${date} à ${time}`
+  }
+
+  const setCurrentDateTime = () => {
+    const now = new Date()
+    const localDateTime = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+    setTimestamp(localDateTime)
   }
 
   return (
@@ -79,13 +93,25 @@ export default function EditLogForm({ log, onUpdateLog, onCancel }: EditLogFormP
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="edit-timestamp">Date et heure</Label>
-              <Input
-                id="edit-timestamp"
-                type="datetime-local"
-                value={timestamp}
-                onChange={(e) => setTimestamp(e.target.value)}
-                required
-              />
+              <div className="flex gap-2">
+                <Input
+                  id="edit-timestamp"
+                  type="datetime-local"
+                  value={timestamp}
+                  onChange={(e) => setTimestamp(e.target.value)}
+                  required
+                  className="flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={setCurrentDateTime}
+                  className="px-3 whitespace-nowrap"
+                >
+                  Now
+                </Button>
+              </div>
             </div>
 
             <div>
@@ -155,6 +181,17 @@ export default function EditLogForm({ log, onUpdateLog, onCancel }: EditLogFormP
             <Button type="button" variant="outline" onClick={onCancel} className="flex-1">
               Annuler
             </Button>
+            {onDeleteLog && (
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDelete}
+                className="px-3"
+                title="Supprimer ce log"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </form>
       </CardContent>

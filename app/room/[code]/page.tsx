@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Copy, Check, Bug, Crown, UserCheck, Users, Edit2 } from "lucide-react"
 import BabyManager from "@/components/baby-manager"
 import LogsTable from "@/components/logs-table"
-import AddLogForm from "@/components/add-log-form"
+import AddLogDialog from "@/components/add-log-dialog"
 import BabyInfoForm from "@/components/baby-info-form"
 import RoomNameDialog from "@/components/room-name-dialog"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -499,6 +499,41 @@ export default function RoomPage() {
     }
   }
 
+  const deleteLog = async (logId: string) => {
+    if (!room || !selectedBabyId || !user) return
+
+    // Vérifier les permissions
+    if (!room.is_owner && room.access_type !== "editor") {
+      alert("Vous n'avez pas les permissions pour supprimer un log")
+      return
+    }
+
+    try {
+      const { data, error } = await supabase.rpc("delete_log_simple", {
+        p_log_id: logId,
+        p_user_email: user.email,
+      })
+
+      if (error || !data) {
+        throw new Error("Erreur lors de la suppression du log")
+      }
+
+      const updatedBaby = {
+        ...room.babies[selectedBabyId],
+        logs: room.babies[selectedBabyId].logs.filter((log) => log.id !== logId),
+      }
+
+      setRoom({
+        ...room,
+        babies: { ...room.babies, [selectedBabyId]: updatedBaby },
+      })
+      setEditingLog(null)
+    } catch (error) {
+      console.error("Error deleting log:", error)
+      alert("Erreur lors de la suppression du log")
+    }
+  }
+
   const updateBaby = async (updatedBaby: Baby) => {
     if (!room || !user) return
 
@@ -651,11 +686,6 @@ export default function RoomPage() {
                   )}
                 </div>
               </div>
-              {/*
-              <Badge variant="outline" className="text-xs">
-                {getAccessLabel(room.access_type, room.is_owner)}
-              </Badge>
-              */}
               <Badge variant="secondary" className="font-mono text-xs px-2 py-0 dark:bg-gray-700 dark:text-gray-100">
                 {roomCode}
               </Badge>
@@ -741,44 +771,37 @@ export default function RoomPage() {
                 onCancel={() => setEditingBaby(null)}
               />
             ) : editingLog && canEdit ? (
-              <EditLogForm log={editingLog} onUpdateLog={updateLog} onCancel={() => setEditingLog(null)} />
+              <EditLogForm
+                log={editingLog}
+                onUpdateLog={updateLog}
+                onDeleteLog={deleteLog}
+                onCancel={() => setEditingLog(null)}
+              />
             ) : (
               <>
-                {canEdit && (
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div className="lg:col-span-2">
-                      <Card className="dark:bg-gray-800 dark:border-gray-700">
-                        <CardHeader>
-                          <CardTitle className="dark:text-gray-100">Ajouter un log pour {selectedBaby.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <AddLogForm onAddLog={addLog} />
-                        </CardContent>
-                      </Card>
-                    </div>
-                    <div>
-                      <SimpleHealthIndicator baby={selectedBaby} />
-                    </div>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="lg:col-span-2">
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
+                      <CardHeader className="flex flex-row items-center justify-between">
+                        <CardTitle className="dark:text-gray-100">Logs pour {selectedBaby.name}</CardTitle>
+                        {canEdit && <AddLogDialog onAddLog={addLog} babyName={selectedBaby.name} />}
+                      </CardHeader>
+                      <CardContent>
+                        {!canEdit && (
+                          <div className="text-center py-8">
+                            <p className="text-gray-500 dark:text-gray-400 mb-4">Mode lecture seule</p>
+                            <p className="text-sm text-gray-400 dark:text-gray-500">
+                              Vous pouvez consulter les logs mais pas en ajouter de nouveaux
+                            </p>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
                   </div>
-                )}
-
-                {!canEdit && (
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div className="lg:col-span-2">
-                      <Card className="dark:bg-gray-800 dark:border-gray-700">
-                        <CardContent className="text-center py-12">
-                          <p className="text-gray-500 dark:text-gray-400 mb-4">Mode lecture seule</p>
-                          <p className="text-sm text-gray-400 dark:text-gray-500">
-                            Vous pouvez consulter les logs mais pas en ajouter de nouveaux
-                          </p>
-                        </CardContent>
-                      </Card>
-                    </div>
-                    <div>
-                      <SimpleHealthIndicator baby={selectedBaby} />
-                    </div>
+                  <div>
+                    <SimpleHealthIndicator baby={selectedBaby} />
                   </div>
-                )}
+                </div>
 
                 <Card className="dark:bg-gray-800 dark:border-gray-700">
                   <CardHeader>
