@@ -650,12 +650,14 @@ export default function RoomPage() {
                     </Button>
                   )}
                 </div>
-                <Badge variant="secondary" className="font-mono text-xs px-2 py-0 dark:bg-gray-700 dark:text-gray-100">
-                  {roomCode}
-                </Badge>
               </div>
+              {/*
               <Badge variant="outline" className="text-xs">
                 {getAccessLabel(room.access_type, room.is_owner)}
+              </Badge>
+              */}
+              <Badge variant="secondary" className="font-mono text-xs px-2 py-0 dark:bg-gray-700 dark:text-gray-100">
+                {roomCode}
               </Badge>
             </div>
             <Button
