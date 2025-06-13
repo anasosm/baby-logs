@@ -31,7 +31,7 @@ function groupLogsByDay(logs: BabyLog[]) {
 
   logs.forEach((log) => {
     // Extraire la date (sans l'heure)
-    const date = log.timestamp.split("T")[0]
+    const date = new Date(log.timestamp).toLocaleDateString("fr-CA")
 
     if (!grouped[date]) {
       grouped[date] = []
@@ -39,6 +39,7 @@ function groupLogsByDay(logs: BabyLog[]) {
 
     grouped[date].push(log)
   })
+    console.log('grouped', grouped)
 
   // Trier les jours par ordre décroissant (plus récent d'abord)
   return Object.entries(grouped)
@@ -54,17 +55,18 @@ function groupLogsByDay(logs: BabyLog[]) {
     }))
 }
 
-// Fonction pour formater la date en français
 function formatDateFrench(dateStr: string) {
-  const date = new Date(dateStr)
-  const options: Intl.DateTimeFormatOptions = {
+  const [year, month, day] = dateStr.split("-");
+  const date = new Date(Number(year), Number(month) - 1, Number(day)); // Date locale
+
+  return date.toLocaleDateString("fr-FR", {
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",
-  }
-  return date.toLocaleDateString("fr-FR", options)
+  });
 }
+
 
 export default function LogsTable({ logs, onEditLog, onDeleteLog }: LogsTableProps) {
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({})

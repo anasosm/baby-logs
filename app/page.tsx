@@ -473,27 +473,30 @@ export default function HomePage() {
       <div className="max-w-md mx-auto pt-20">
         <div className="flex justify-between items-center mb-6">
           <div className="text-sm text-gray-600 dark:text-gray-300">
-            Connecté: <span className="font-medium">{user.email}</span>
+            <span className="font-medium">{user.email}</span>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={runDiagnostic}
-              className="dark:text-gray-100"
-              title={t("diagnostic-rls")}
-            >
-              <Bug className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={loadUserRooms}
-              className="dark:text-gray-100"
-              title={t("reload-rooms")}
-            >
-              <RefreshCw className="h-4 w-4" />
-            </Button>
+            {/*
+                <Button
+                variant="ghost"
+                size="sm"
+                onClick={runDiagnostic}
+                className="dark:text-gray-100"
+                title={t("diagnostic-rls")}
+                >
+                <Bug className="h-4 w-4" />
+                </Button>
+            
+                <Button
+                variant="ghost"
+                size="sm"
+                onClick={loadUserRooms}
+                className="dark:text-gray-100"
+                title={t("reload-rooms")}
+                >
+                <RefreshCw className="h-4 w-4" />
+                </Button>
+            */}
             <Button variant="ghost" size="sm" onClick={handleLogout} className="dark:text-gray-100">
               <LogOut className="h-4 w-4" />
             </Button>
@@ -510,13 +513,13 @@ export default function HomePage() {
           <p className="text-gray-600 dark:text-gray-300">{t("track-baby-activities")}</p>
         </div>
 
-        {debugInfo && (
+        {/*debugInfo && (
           <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 text-sm rounded border border-blue-200 dark:border-blue-800">
             <strong>{t("debug")}:</strong> {debugInfo}
           </div>
-        )}
+        )*/}
 
-        {showDebugDetails && (
+        {/*showDebugDetails && (
           <Card className="mb-4 dark:bg-gray-800 dark:border-gray-700">
             <CardHeader>
               <CardTitle className="text-sm dark:text-gray-100">{t("diagnostic-rls")}</CardTitle>
@@ -540,7 +543,7 @@ export default function HomePage() {
               </div>
             </CardContent>
           </Card>
-        )}
+        )*/}
 
         <div className="space-y-4">
           {userRooms.length > 0 && (

@@ -5,10 +5,10 @@ import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft, Copy, Check, Bug, Crown, UserCheck, Users, Edit2 } from "lucide-react"
+import { ArrowLeft, Copy, Check, Bug, Crown, UserCheck, Users, Edit2, Plus } from "lucide-react"
 import BabyManager from "@/components/baby-manager"
 import LogsTable from "@/components/logs-table"
-import AddLogDialog from "@/components/add-log-dialog"
+import AddLogForm from "@/components/add-log-form"
 import BabyInfoForm from "@/components/baby-info-form"
 import RoomNameDialog from "@/components/room-name-dialog"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -125,6 +125,7 @@ export default function RoomPage() {
   const [showDebugDetails, setShowDebugDetails] = useState(false)
   const [debugDetails, setDebugDetails] = useState<any[]>([])
   const [roomNameDialogOpen, setRoomNameDialogOpen] = useState(false)
+  const [showAddLogForm, setShowAddLogForm] = useState(false);
 
   useEffect(() => {
     setMounted(true)
@@ -393,6 +394,7 @@ export default function RoomPage() {
   const addLog = async (log: Omit<BabyLog, "id">) => {
     if (!room || !selectedBabyId || !user) return
 
+
     // Vérifier les permissions
     if (!room.is_owner && room.access_type !== "editor") {
       alert("Vous n'avez pas les permissions pour ajouter un log")
@@ -440,6 +442,7 @@ export default function RoomPage() {
         remarque: log.remarque,
         poids: log.poids,
       }
+        console.log('newLog --->', newLog);
 
       const updatedBaby = {
         ...room.babies[selectedBabyId],
@@ -450,6 +453,7 @@ export default function RoomPage() {
         ...room,
         babies: { ...room.babies, [selectedBabyId]: updatedBaby },
       })
+      setShowAddLogForm(false)
       console.log("Log added successfully")
     } catch (error) {
       console.error("Error adding log:", error)
@@ -659,6 +663,7 @@ export default function RoomPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <Button
+            variant="outline"
             onClick={() => router.push("/")}
             className="flex items-center gap-2 dark:text-gray-100 dark:hover:bg-gray-800"
           >
@@ -721,7 +726,7 @@ export default function RoomPage() {
           </div>
         )*/}
 
-        {showDebugDetails && (
+        {/*showDebugDetails && (
           <Card className="mb-4 dark:bg-gray-800 dark:border-gray-700">
             <CardHeader>
               <CardTitle className="text-sm dark:text-gray-100">Diagnostic Room</CardTitle>
@@ -745,7 +750,7 @@ export default function RoomPage() {
               </div>
             </CardContent>
           </Card>
-        )}
+        )*/}
 
         {/* Baby Management */}
         <Card className="mb-6 dark:bg-gray-800 dark:border-gray-700">
@@ -782,11 +787,25 @@ export default function RoomPage() {
               />
             ) : (
               <>
+                {/*
+                    <div><SimpleHealthIndicator baby={selectedBaby} /></div>
+                */}
+
+                
                 <div>
-                    <SimpleHealthIndicator baby={selectedBaby} />
-                </div>
-                <div>
-                  {canEdit && <AddLogDialog onAddLog={addLog} babyName={selectedBaby.name} />}
+                  {canEdit &&  
+                    <div>
+                        {!showAddLogForm && (
+                            <Button
+                                type="submit"
+                                onClick={() => setShowAddLogForm(true)}
+                                className="mb-4 w-full bg-blue-600 hover:bg-blue-700 text-white"
+                                >
+                                <Plus size={32} strokeWidth={3} className="h-4 w-4 mr-2" /> Ajouter une activité
+                            </Button>
+                        )}
+                        {showAddLogForm && <AddLogForm onAddLog={addLog} />}
+                    </div>}
                   {!canEdit && (
                     <div className="text-center py-8">
                       <p className="text-gray-500 dark:text-gray-400 mb-4">Mode lecture seule</p>
