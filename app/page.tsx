@@ -5,14 +5,21 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Baby, Users, LogOut, RefreshCw, Trash2, AlertCircle, Bug, Crown, UserCheck, Edit2, MoreVertical } from "lucide-react"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import {
+  Baby,
+  Users,
+  LogOut,
+  RefreshCw,
+  Trash2,
+  AlertCircle,
+  Crown,
+  UserCheck,
+  Edit2,
+  MoreVertical,
+} from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { LanguageToggle } from "@/components/language-toggle"
-import AuthFormEmail from "@/components/auth-form-email"
-import RoomNameDialog from "@/components/room-name-dialog"
-import { getCurrentUser, logout, setUserContext } from "@/lib/auth-email"
-import { supabase } from "@/lib/supabase"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +32,14 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { useTranslations } from "@/lib/i18n"
+import { getCurrentUser, logout, setUserContext, onAuthStateChange } from "@/lib/auth-magic-link"
+import AuthFormMagicLink from "@/components/auth-form-magic-link"
+import RoomNameDialog from "@/components/room-name-dialog" // Import RoomNameDialog
+import { createClient } from "@supabase/supabase-js" // Import supabase
+
+const supabaseUrl = "https://your-supabase-url.supabase.co"
+const supabaseKey = "your-supabase-key"
+const supabase = createClient(supabaseUrl, supabaseKey)
 
 export default function HomePage() {
   const [joinCode, setJoinCode] = useState("")
@@ -54,6 +69,19 @@ export default function HomePage() {
       loadUserRooms()
     }
   }, [user, mounted])
+
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = onAuthStateChange((user) => {
+      setUser(user)
+      if (user && mounted) {
+        loadUserRooms()
+      }
+    })
+
+    return () => subscription.unsubscribe()
+  }, [mounted])
 
   const runDiagnostic = async () => {
     if (!user) return
@@ -461,7 +489,7 @@ export default function HomePage() {
             <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Baby Activity Lite</h1>
             <p className="text-gray-600 dark:text-gray-300">{t("track-baby-activities")}</p>
           </div>
-          <AuthFormEmail onSuccess={handleAuthSuccess} />
+          <AuthFormMagicLink onSuccess={handleAuthSuccess} />
         </div>
       </div>
     )
@@ -475,35 +503,14 @@ export default function HomePage() {
             <span className="font-medium">{user.email}</span>
           </div>
           <div className="flex gap-2">
-            {/*
-                <Button
-                variant="ghost"
-                size="sm"
-                onClick={runDiagnostic}
-                className="dark:text-gray-100"
-                title={t("diagnostic-rls")}
-                >
-                <Bug className="h-4 w-4" />
-                </Button>
-            
-                <Button
-                variant="ghost"
-                size="sm"
-                onClick={loadUserRooms}
-                className="dark:text-gray-100"
-                title={t("reload-rooms")}
-                >
-                <RefreshCw className="h-4 w-4" />
-                </Button>
-            */}
             <Button
-                variant="ghost"
-                size="sm"
-                onClick={loadUserRooms}
-                className="dark:text-gray-100"
-                title={t("reload-rooms")}
-                >
-                <RefreshCw className="h-4 w-4" />
+              variant="ghost"
+              size="sm"
+              onClick={loadUserRooms}
+              className="dark:text-gray-100"
+              title={t("reload-rooms")}
+            >
+              <RefreshCw className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="sm" onClick={handleLogout} className="dark:text-gray-100">
               <LogOut className="h-4 w-4" />
@@ -520,38 +527,6 @@ export default function HomePage() {
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Baby Activity Lite</h1>
           <p className="text-gray-600 dark:text-gray-300">{t("track-baby-activities")}</p>
         </div>
-
-        {/*debugInfo && (
-          <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 text-sm rounded border border-blue-200 dark:border-blue-800">
-            <strong>{t("debug")}:</strong> {debugInfo}
-          </div>
-        )*/}
-
-        {/*showDebugDetails && (
-          <Card className="mb-4 dark:bg-gray-800 dark:border-gray-700">
-            <CardHeader>
-              <CardTitle className="text-sm dark:text-gray-100">{t("diagnostic-rls")}</CardTitle>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowDebugDetails(false)}
-                className="absolute top-2 right-2"
-              >
-                ✕
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-xs">
-                {debugDetails.map((detail, index) => (
-                  <div key={index} className="flex justify-between">
-                    <span className="font-medium">{detail.step}:</span>
-                    <span className="text-gray-600 dark:text-gray-300">{detail.result}</span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )*/}
 
         <div className="space-y-4">
           {userRooms.length > 0 && (
@@ -582,30 +557,30 @@ export default function HomePage() {
                       </div>
                     </Button>
                     {room.is_owner && (
-                        <div className="flex-shrink-0">
-                            <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button
-                                variant="ghost"
-                                size="icon"
-                                className="text-gray-500 hover:text-gray-700 dark:hover:text-white"
-                                >
-                                <MoreVertical className="h-4 w-4" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-40">
-                                <DropdownMenuItem onClick={() => handleEditRoomName(room.id, room.name)}>
-                                 <Edit2 className="h-4 w-4" /> Modifier
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                onClick={() => handleDeleteRoom(room.id, room.code)}
-                                className="text-red-600 dark:text-red-400"
-                                >
-                                <Trash2 className="h-4 w-4" /> Supprimer
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
+                      <div className="flex-shrink-0">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-gray-500 hover:text-gray-700 dark:hover:text-white"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem onClick={() => handleEditRoomName(room.id, room.name)}>
+                              <Edit2 className="h-4 w-4" /> Modifier
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleDeleteRoom(room.id, room.code)}
+                              className="text-red-600 dark:text-red-400"
+                            >
+                              <Trash2 className="h-4 w-4" /> Supprimer
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     )}
                   </div>
                 ))}
