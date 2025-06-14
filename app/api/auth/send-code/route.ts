@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { Resend } from "resend"
 
 // Fonction utilitaire pour retourner toujours du JSON
 function jsonResponse(data: any, status = 200) {
@@ -10,29 +11,129 @@ function generateRandomCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
 
+// Template d'email HTML
+function getEmailTemplate(code: string, email: string) {
+  return `
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code de connexion - Baby Tracker</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+        <!-- Header -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px 20px; text-align: center;">
+            <div style="font-size: 48px; margin-bottom: 10px;">🍼</div>
+            <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Baby Tracker</h1>
+            <p style="color: #e2e8f0; margin: 10px 0 0 0; font-size: 16px;">Suivi d'activités pour bébé</p>
+        </div>
+        
+        <!-- Content -->
+        <div style="padding: 40px 20px;">
+            <h2 style="color: #1a202c; margin: 0 0 20px 0; font-size: 24px; font-weight: 600; text-align: center;">
+                Votre code de connexion
+            </h2>
+            
+            <p style="color: #4a5568; font-size: 16px; line-height: 1.6; margin: 0 0 30px 0; text-align: center;">
+                Bonjour ! Voici votre code de connexion pour accéder à Baby Tracker :
+            </p>
+            
+            <!-- Code Box -->
+            <div style="background-color: #f7fafc; border: 2px solid #e2e8f0; border-radius: 12px; padding: 30px; text-align: center; margin: 30px 0;">
+                <div style="font-size: 36px; font-weight: bold; color: #2d3748; letter-spacing: 8px; font-family: 'Courier New', monospace; margin-bottom: 15px;">
+                    ${code}
+                </div>
+                <p style="color: #718096; font-size: 14px; margin: 0;">
+                    ⏰ Ce code expire dans <strong>10 minutes</strong>
+                </p>
+            </div>
+            
+            <!-- Instructions -->
+            <div style="background-color: #edf2f7; border-radius: 8px; padding: 20px; margin: 30px 0;">
+                <h3 style="color: #2d3748; margin: 0 0 15px 0; font-size: 18px; font-weight: 600;">
+                    📋 Instructions
+                </h3>
+                <ul style="color: #4a5568; margin: 0; padding-left: 20px; line-height: 1.6;">
+                    <li>Copiez ce code à 6 chiffres</li>
+                    <li>Collez-le dans l'application Baby Tracker</li>
+                    <li>Cliquez sur "Vérifier le code"</li>
+                </ul>
+            </div>
+            
+            <!-- Security Notice -->
+            <div style="border-left: 4px solid #f6ad55; background-color: #fffaf0; padding: 15px 20px; margin: 30px 0;">
+                <p style="color: #c05621; margin: 0; font-size: 14px;">
+                    🔒 <strong>Sécurité :</strong> Ne partagez jamais ce code avec d'autres personnes. 
+                    Si vous n'avez pas demandé ce code, vous pouvez ignorer cet email.
+                </p>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+        <div style="background-color: #f7fafc; padding: 30px 20px; text-align: center; border-top: 1px solid #e2e8f0;">
+            <p style="color: #718096; font-size: 14px; margin: 0 0 10px 0;">
+                Cet email a été envoyé à <strong>${email}</strong>
+            </p>
+            <p style="color: #a0aec0; font-size: 12px; margin: 0;">
+                Baby Tracker © ${new Date().getFullYear()} - Application de suivi d'activités pour bébé
+            </p>
+        </div>
+    </div>
+</body>
+</html>
+  `
+}
+
+// Template d'email texte
+function getTextTemplate(code: string, email: string) {
+  return `
+🍼 BABY TRACKER - Code de connexion
+
+Bonjour !
+
+Votre code de connexion est : ${code}
+
+⏰ Ce code expire dans 10 minutes.
+
+INSTRUCTIONS :
+1. Copiez ce code à 6 chiffres
+2. Collez-le dans l'application Baby Tracker  
+3. Cliquez sur "Vérifier le code"
+
+🔒 SÉCURITÉ :
+Ne partagez jamais ce code avec d'autres personnes.
+Si vous n'avez pas demandé ce code, ignorez cet email.
+
+---
+Cet email a été envoyé à ${email}
+Baby Tracker © ${new Date().getFullYear()}
+  `
+}
+
 export async function POST(request: NextRequest) {
   try {
     console.log("📧 API send-code - Début")
 
-    // Vérifier les variables d'environnement critiques
+    // Vérifier la configuration Resend en premier
+    const resendApiKey = process.env.RESEND_API_KEY
+    if (!resendApiKey) {
+      console.error("❌ RESEND_API_KEY manquante")
+      return jsonResponse({ success: false, error: "Service d'email non configuré" }, 500)
+    }
+
+    console.log("✅ Resend API Key configurée")
+
+    // Vérifier les variables Supabase
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
     const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
     console.log("🔧 Variables d'environnement:", {
       supabaseUrl: !!supabaseUrl,
       supabaseServiceKey: !!supabaseServiceKey,
-      resendKey: !!process.env.RESEND_API_KEY,
+      resendKey: !!resendApiKey,
     })
-
-    if (!supabaseUrl) {
-      console.error("❌ NEXT_PUBLIC_SUPABASE_URL manquante")
-      return jsonResponse({ success: false, error: "Configuration Supabase URL manquante" }, 500)
-    }
-
-    if (!supabaseServiceKey) {
-      console.error("❌ SUPABASE_SERVICE_ROLE_KEY manquante")
-      return jsonResponse({ success: false, error: "Configuration Supabase Service Key manquante" }, 500)
-    }
 
     // Parser le body de la requête
     let email: string
@@ -57,55 +158,22 @@ export async function POST(request: NextRequest) {
 
     const normalizedEmail = email.trim().toLowerCase()
 
-    // Créer le client Supabase avec gestion d'erreur
-    let supabase
-    try {
-      const { createClient } = await import("@supabase/supabase-js")
-      supabase = createClient(supabaseUrl, supabaseServiceKey)
-      console.log("✅ Client Supabase créé")
-    } catch (supabaseError) {
-      console.error("❌ Erreur création client Supabase:", supabaseError)
-      return jsonResponse({ success: false, error: "Erreur de configuration base de données" }, 500)
-    }
-
-    // Générer un code simple en attendant que les fonctions soient créées
+    // Générer le code
     const authCode = generateRandomCode()
     console.log("🔑 Code généré:", authCode)
 
-    // Essayer d'utiliser la fonction Supabase, mais avec fallback
-    let useSupabaseFunction = false
-    try {
-      console.log("🔧 Test de la fonction generate_auth_code...")
-      const { data, error } = await supabase.rpc("generate_auth_code", {
-        p_email: normalizedEmail,
-      })
-
-      if (error) {
-        console.warn("⚠️ Fonction generate_auth_code non disponible:", error.message)
-        useSupabaseFunction = false
-      } else if (data && data.length > 0 && data[0].success) {
-        console.log("✅ Fonction Supabase utilisée avec succès")
-        useSupabaseFunction = true
-        // Utiliser le code généré par Supabase
-        const supabaseCode = data[0].code
-        if (supabaseCode) {
-          console.log("🔑 Code Supabase:", supabaseCode)
-        }
-      }
-    } catch (functionError) {
-      console.warn("⚠️ Erreur fonction Supabase, utilisation du fallback:", functionError)
-      useSupabaseFunction = false
-    }
-
-    // Si la fonction Supabase n'est pas disponible, utiliser un système simple
-    if (!useSupabaseFunction) {
-      console.log("📝 Utilisation du système de fallback")
-
-      // Sauvegarder le code temporairement dans une table simple ou localStorage côté client
+    // Sauvegarder le code en base de données si possible
+    if (supabaseUrl && supabaseServiceKey) {
       try {
-        // Essayer de sauvegarder dans une table simple
+        const { createClient } = await import("@supabase/supabase-js")
+        const supabase = createClient(supabaseUrl, supabaseServiceKey)
+
         const expiresAt = new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
 
+        // Supprimer les anciens codes pour cet email
+        await supabase.from("auth_codes").delete().eq("email", normalizedEmail)
+
+        // Insérer le nouveau code
         const { error: insertError } = await supabase.from("auth_codes").insert({
           email: normalizedEmail,
           code: authCode,
@@ -114,59 +182,65 @@ export async function POST(request: NextRequest) {
         })
 
         if (insertError) {
-          console.warn("⚠️ Impossible de sauvegarder en base, mode développement pur")
+          console.warn("⚠️ Impossible de sauvegarder en base:", insertError.message)
         } else {
-          console.log("✅ Code sauvegardé en base avec fallback")
+          console.log("✅ Code sauvegardé en base de données")
         }
-      } catch (saveError) {
-        console.warn("⚠️ Erreur sauvegarde fallback:", saveError)
+      } catch (supabaseError) {
+        console.warn("⚠️ Erreur Supabase:", supabaseError)
       }
     }
 
-    // Essayer d'envoyer l'email avec Resend si configuré
-    if (process.env.RESEND_API_KEY) {
-      try {
-        const { Resend } = await import("resend")
-        const resend = new Resend(process.env.RESEND_API_KEY)
+    // Envoyer l'email avec Resend
+    try {
+      console.log("📤 Envoi de l'email via Resend...")
 
-        const { data: emailData, error: emailError } = await resend.emails.send({
-          from: "Baby Tracker <noreply@resend.dev>",
-          to: [normalizedEmail],
-          subject: "Votre code de connexion - Baby Tracker",
-          html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-              <h1 style="color: #3b82f6; text-align: center;">🍼 Baby Tracker</h1>
-              <h2 style="text-align: center;">Code de connexion</h2>
-              
-              <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
-                <p>Votre code de connexion est :</p>
-                <div style="font-size: 32px; font-weight: bold; font-family: monospace; background-color: white; padding: 15px; border-radius: 6px; margin: 10px 0;">
-                  ${authCode}
-                </div>
-                <p style="color: #666; font-size: 14px;">Ce code expire dans 10 minutes</p>
-              </div>
-            </div>
-          `,
-          text: `Votre code de connexion Baby Tracker: ${authCode}\n\nCe code expire dans 10 minutes.`,
-        })
+      const resend = new Resend(resendApiKey)
 
-        if (emailError) {
-          console.warn("⚠️ Erreur envoi email:", emailError)
-        } else {
-          console.log("✅ Email envoyé:", emailData?.id)
-        }
-      } catch (emailError) {
-        console.warn("⚠️ Erreur Resend:", emailError)
+      const { data: emailData, error: emailError } = await resend.emails.send({
+        from: "Baby Activity lite <noreply@an45.co>", // Utiliser le domaine par défaut de Resend
+        to: [normalizedEmail],
+        subject: "🍼 Votre code de connexion - Baby Tracker",
+        html: getEmailTemplate(authCode, normalizedEmail),
+        text: getTextTemplate(authCode, normalizedEmail),
+        headers: {
+          "X-Entity-Ref-ID": `baby-tracker-auth-${Date.now()}`,
+        },
+      })
+
+      if (emailError) {
+        console.error("❌ Erreur envoi email Resend:", emailError)
+        return jsonResponse(
+          {
+            success: false,
+            error: "Erreur lors de l'envoi de l'email",
+            details: emailError.message,
+          },
+          500,
+        )
       }
-    }
 
-    // Retourner toujours une réponse de succès avec le code en mode développement
-    return jsonResponse({
-      success: true,
-      message: useSupabaseFunction ? "Code généré avec Supabase" : "Code généré avec système de fallback",
-      devCode: authCode, // Toujours retourner le code en développement
-      supabaseFunction: useSupabaseFunction,
-    })
+      console.log("✅ Email envoyé avec succès!")
+      console.log("📧 ID Email:", emailData?.id)
+
+      return jsonResponse({
+        success: true,
+        message: "Code envoyé par email avec succès",
+        emailId: emailData?.id,
+        // En développement, on peut retourner le code pour les tests
+        ...(process.env.NODE_ENV === "development" && { devCode: authCode }),
+      })
+    } catch (emailError) {
+      console.error("💥 Erreur critique Resend:", emailError)
+      return jsonResponse(
+        {
+          success: false,
+          error: "Erreur critique lors de l'envoi de l'email",
+          details: emailError instanceof Error ? emailError.message : "Erreur inconnue",
+        },
+        500,
+      )
+    }
   } catch (error) {
     // Catch-all pour toute erreur non prévue
     console.error("💥 Erreur critique API send-code:", error)
