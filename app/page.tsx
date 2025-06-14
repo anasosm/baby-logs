@@ -88,7 +88,6 @@ export default function HomePage() {
 
     try {
       setDebugInfo(null)
-      console.log("🔍 Chargement des rooms accessibles pour:", user.email)
 
       // Définir le contexte utilisateur
       await setUserContext(user.email)
@@ -122,7 +121,6 @@ export default function HomePage() {
           setDebugInfo(`Erreur fallback: ${fallbackError.message}`)
         }
       } else {
-        console.log("✅ Rooms accessibles récupérées:", accessibleRooms)
         setUserRooms(accessibleRooms || [])
         setDebugInfo(`${accessibleRooms?.length || 0} room(s) accessible(s)`)
       }

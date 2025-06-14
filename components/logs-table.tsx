@@ -6,7 +6,6 @@ import { Edit2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { formatDateTimeFrench } from "@/utils/date-helpers"
 
 interface BabyLog {
   id: string
@@ -25,27 +24,21 @@ interface LogsTableProps {
   onDeleteLog: (log: BabyLog) => void
 }
 
-// Fonction pour grouper les logs par jour
 function groupLogsByDay(logs: BabyLog[]) {
   const grouped: Record<string, BabyLog[]> = {}
-
   logs.forEach((log) => {
-    // Extraire la date (sans l'heure)
-    const date = new Date(log.timestamp).toLocaleDateString("fr-CA")
-
+    const date = log.timestamp.split("T")[0]
     if (!grouped[date]) {
       grouped[date] = []
     }
-
     grouped[date].push(log)
   })
 
-  // Trier les jours par ordre décroissant (plus récent d'abord)
   return Object.entries(grouped)
     .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
     .map(([date, logs]) => ({
       date,
-      logs: logs.sort((a, b) => b.timestamp.localeCompare(a.timestamp)), // Trier les logs par heure décroissante
+      logs: logs.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
       totals: {
         milk: logs.reduce((sum, log) => sum + (log.milkQuantity || 0), 0),
         pipi: logs.filter((log) => log.pipi).length,
@@ -56,8 +49,7 @@ function groupLogsByDay(logs: BabyLog[]) {
 
 function formatDateFrench(dateStr: string) {
   const [year, month, day] = dateStr.split("-");
-  const date = new Date(Number(year), Number(month) - 1, Number(day)); // Date locale
-
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
   return date.toLocaleDateString("fr-FR", {
     weekday: "long",
     year: "numeric",
@@ -66,13 +58,15 @@ function formatDateFrench(dateStr: string) {
   });
 }
 
+function formatUtcTimeOnly(isoString: string) {
+  const timePart = isoString.split("T")[1];
+  return timePart?.slice(0, 5) || "";
+}
 
 export default function LogsTable({ logs, onEditLog, onDeleteLog }: LogsTableProps) {
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({})
-
   const groupedLogs = groupLogsByDay(logs)
 
-  // Initialiser tous les jours comme étant développés par défaut
   if (Object.keys(expandedDays).length === 0 && groupedLogs.length > 0) {
     const initialState: Record<string, boolean> = {}
     groupedLogs.forEach((group) => {
@@ -133,45 +127,41 @@ export default function LogsTable({ logs, onEditLog, onDeleteLog }: LogsTablePro
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {group.logs.map((log) => {
-                    const { time } = formatDateTimeFrench(log.timestamp)
-
-                    return (
-                      <TableRow key={log.id}>
-                        <TableCell>{time}</TableCell>
-                        <TableCell>
-                          {log.milkQuantity > 0 && (
-                            <span>
-                              {log.milkQuantity} ml
-                              <br />
-                              <span className="text-xs text-muted-foreground">
-                                {log.milkType === "maternel" ? "Maternel" : "Formule"}
-                              </span>
+                  {group.logs.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell>{formatUtcTimeOnly(log.timestamp)}</TableCell>
+                      <TableCell>
+                        {log.milkQuantity > 0 && (
+                          <span>
+                            {log.milkQuantity} ml
+                            <br />
+                            <span className="text-xs text-muted-foreground">
+                              {log.milkType === "maternel" ? "Maternel" : "Formule"}
                             </span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {log.pipi && <span className="mr-2">💧</span>}
-                          {log.caca && <span>💩</span>}
-                        </TableCell>
-                        <TableCell className="max-w-[200px] truncate">{log.remarque}</TableCell>
-                        <TableCell>{log.poids > 0 ? `${log.poids} g` : ""}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-2">
-                             <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => onEditLog(log)}
-                              className="h-8 w-8 p-0 hover:bg-gray-100 dark:hover:bg-gray-700"
-                              title="Modifier ce log"
-                            >
-                              <Edit2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {log.pipi && <span className="mr-2">💧</span>}
+                        {log.caca && <span>💩</span>}
+                      </TableCell>
+                      <TableCell className="max-w-[200px] truncate">{log.remarque}</TableCell>
+                      <TableCell>{log.poids > 0 ? `${log.poids} g` : ""}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onEditLog(log)}
+                            className="h-8 w-8 p-0 hover:bg-gray-100 dark:hover:bg-gray-700"
+                            title="Modifier ce log"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </CardContent>
