@@ -39,7 +39,6 @@ function groupLogsByDay(logs: BabyLog[]) {
 
     grouped[date].push(log)
   })
-    console.log('grouped', grouped)
 
   // Trier les jours par ordre décroissant (plus récent d'abord)
   return Object.entries(grouped)

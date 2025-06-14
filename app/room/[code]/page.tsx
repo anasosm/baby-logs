@@ -403,7 +403,7 @@ export default function RoomPage() {
 
     try {
       console.log("Adding log for baby:", selectedBabyId, "by user:", user.email)
-
+        console.log("log.timestamp",log.timestamp)
       const { data, error } = await supabase.rpc("create_log_simple", {
         p_baby_id: selectedBabyId,
         p_timestamp: log.timestamp,
@@ -431,7 +431,7 @@ export default function RoomPage() {
       }
 
       console.log("Log created successfully with function:", result)
-
+    
       const newLog: BabyLog = {
         id: result.log_id,
         timestamp: log.timestamp,
@@ -817,7 +817,7 @@ export default function RoomPage() {
                 </div>
                 <Card className="dark:bg-gray-800 dark:border-gray-700">
                   <CardHeader>
-                    <CardTitle className="dark:text-gray-100">Logs d’activités ({selectedBaby.name})</CardTitle>
+                    <CardTitle className="dark:text-gray-100">Journal d’activités ({selectedBaby.name})</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <LogsTable logs={selectedBaby.logs} onEditLog={canEdit ? setEditingLog : undefined} />
