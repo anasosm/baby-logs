@@ -584,30 +584,30 @@ export default function HomePage() {
                       </div>
                     </Button>
                     {room.is_owner && (
-                    <div className="flex-shrink-0">
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-gray-500 hover:text-gray-700 dark:hover:text-white"
-        >
-          <MoreVertical className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuItem onClick={() => handleEditRoomName(room.id, room.name)}>
-          ✏️ Modifier
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => handleDeleteRoom(room.id, room.code)}
-          className="text-red-600 dark:text-red-400"
-        >
-          🗑️ Supprimer
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  </div>
+                        <div className="flex-shrink-0">
+                            <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-gray-500 hover:text-gray-700 dark:hover:text-white"
+                                >
+                                <MoreVertical className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-40">
+                                <DropdownMenuItem onClick={() => handleEditRoomName(room.id, room.name)}>
+                                 <Edit2 className="h-4 w-4" /> Modifier
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                onClick={() => handleDeleteRoom(room.id, room.code)}
+                                className="text-red-600 dark:text-red-400"
+                                >
+                                <Trash2 className="h-4 w-4" /> Supprimer
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
                     )}
                   </div>
                 ))}
