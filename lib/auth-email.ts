@@ -28,12 +28,13 @@ export const setCurrentUser = (user: User) => {
   }
 }
 
-export const logout = () => {
+export const logout = async () => {
   if (typeof window === "undefined") return
 
   try {
     localStorage.removeItem("baby-tracker-user")
     localStorage.removeItem("baby-tracker-auth-email")
+    localStorage.clear() // Nettoyer tout
   } catch (error) {
     console.error("Error during logout:", error)
   }
@@ -47,8 +48,10 @@ export const setUserContext = async (email: string) => {
   }
 }
 
-// Fonction pour demander un code d'authentification
-export const requestAuthCode = async (email: string): Promise<{ success: boolean; error?: string; code?: string }> => {
+// Fonction pour demander un code d'authentification avec Resend
+export const requestAuthCode = async (
+  email: string,
+): Promise<{ success: boolean; error?: string; devCode?: string }> => {
   try {
     // Valider l'email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -58,36 +61,53 @@ export const requestAuthCode = async (email: string): Promise<{ success: boolean
 
     const normalizedEmail = email.trim().toLowerCase()
 
-    // Appeler la fonction pour générer le code
-    const { data, error } = await supabase.rpc("generate_auth_code", {
-      p_email: normalizedEmail,
+    console.log("📧 Demande de code pour:", normalizedEmail)
+
+    // Appeler notre API route pour générer et envoyer le code
+    const response = await fetch("/api/auth/send-code", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: normalizedEmail }),
     })
 
-    if (error) {
-      console.error("Error generating auth code:", error)
-      return { success: false, error: "Erreur lors de la génération du code" }
+    // Vérifier si la réponse est du JSON valide
+    let result
+    try {
+      const responseText = await response.text()
+      console.log("📄 Réponse brute:", responseText)
+
+      if (!responseText) {
+        return { success: false, error: "Réponse vide du serveur" }
+      }
+
+      result = JSON.parse(responseText)
+    } catch (parseError) {
+      console.error("❌ Erreur parsing JSON:", parseError)
+      return { success: false, error: "Réponse serveur invalide" }
     }
 
-    if (!data || data.length === 0) {
-      return { success: false, error: "Aucune réponse du serveur" }
+    if (!response.ok) {
+      console.error("❌ Erreur API:", result.error)
+      return { success: false, error: result.error || "Erreur lors de l'envoi du code" }
     }
 
-    const result = data[0]
-    if (!result.success) {
-      return { success: false, error: result.message }
-    }
+    if (result.success) {
+      // Sauvegarder l'email temporairement
+      localStorage.setItem("baby-tracker-auth-email", normalizedEmail)
+      console.log("✅ Code envoyé avec succès")
 
-    // Sauvegarder l'email temporairement
-    localStorage.setItem("baby-tracker-auth-email", normalizedEmail)
-
-    // En développement, retourner le code pour les tests
-    // En production, le code serait envoyé par email
-    return {
-      success: true,
-      code: result.code, // À supprimer en production
+      // Retourner le code de développement si présent
+      return {
+        success: true,
+        devCode: result.devCode, // Pour le mode développement
+      }
+    } else {
+      return { success: false, error: result.error || "Erreur inconnue" }
     }
   } catch (error) {
-    console.error("Request auth code error:", error)
+    console.error("💥 Erreur request auth code:", error)
     return { success: false, error: "Erreur de connexion" }
   }
 }
@@ -97,6 +117,8 @@ export const verifyAuthCode = async (email: string, code: string): Promise<{ suc
   try {
     const normalizedEmail = email.trim().toLowerCase()
 
+    console.log("🔍 Vérification du code pour:", normalizedEmail)
+
     // Appeler la fonction pour vérifier le code
     const { data, error } = await supabase.rpc("verify_auth_code", {
       p_email: normalizedEmail,
@@ -104,7 +126,7 @@ export const verifyAuthCode = async (email: string, code: string): Promise<{ suc
     })
 
     if (error) {
-      console.error("Error verifying auth code:", error)
+      console.error("❌ Erreur vérification code:", error)
       return { success: false, error: "Erreur lors de la vérification du code" }
     }
 
@@ -126,9 +148,10 @@ export const verifyAuthCode = async (email: string, code: string): Promise<{ suc
     // Nettoyer l'email temporaire
     localStorage.removeItem("baby-tracker-auth-email")
 
+    console.log("✅ Authentification réussie")
     return { success: true }
   } catch (error) {
-    console.error("Verify auth code error:", error)
+    console.error("💥 Erreur verify auth code:", error)
     return { success: false, error: "Erreur de vérification" }
   }
 }
@@ -137,4 +160,27 @@ export const verifyAuthCode = async (email: string, code: string): Promise<{ suc
 export const getAuthEmail = (): string | null => {
   if (typeof window === "undefined") return null
   return localStorage.getItem("baby-tracker-auth-email")
+}
+
+// Fonction pour écouter les changements d'authentification (pour compatibilité)
+export const onAuthStateChange = (callback: (user: User | null) => void) => {
+  // Vérifier périodiquement si l'utilisateur a changé
+  const checkUser = () => {
+    const currentUser = getCurrentUser()
+    callback(currentUser)
+  }
+
+  // Vérifier immédiatement
+  checkUser()
+
+  // Vérifier toutes les secondes (simple polling)
+  const interval = setInterval(checkUser, 1000)
+
+  return {
+    data: {
+      subscription: {
+        unsubscribe: () => clearInterval(interval),
+      },
+    },
+  }
 }

@@ -22,7 +22,7 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
   const [code, setCode] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
-  const [generatedCode, setGeneratedCode] = useState("") // Pour le développement
+  const [devCode, setDevCode] = useState("") // Pour le développement
   const t = useT()
 
   // Vérifier s'il y a un email en cours d'authentification au montage du composant
@@ -44,9 +44,9 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
     if (result.success) {
       setStep("code")
       // En développement, afficher le code généré
-      if (result.code) {
-        setGeneratedCode(result.code)
-        console.log("🔑 Code généré:", result.code)
+      if (result.devCode) {
+        setDevCode(result.devCode)
+        console.log("🔑 Code de développement:", result.devCode)
       }
     } else {
       setError(result.error || "Erreur lors de l'envoi du code")
@@ -75,7 +75,7 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
     setStep("email")
     setCode("")
     setError("")
-    setGeneratedCode("")
+    setDevCode("")
   }
 
   const handleResendCode = async () => {
@@ -87,9 +87,9 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
 
     if (result.success) {
       // En développement, afficher le nouveau code généré
-      if (result.code) {
-        setGeneratedCode(result.code)
-        console.log("🔑 Nouveau code généré:", result.code)
+      if (result.devCode) {
+        setDevCode(result.devCode)
+        console.log("🔑 Nouveau code de développement:", result.devCode)
       }
       setError("")
     } else {
@@ -156,7 +156,7 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
 
         {/* Version du site */}
         <div className="text-center">
-          <p className="text-xs text-gray-400 dark:text-gray-500">Baby Tracker v1.2.0</p>
+          <p className="text-xs text-gray-400 dark:text-gray-500">Baby Tracker v1.3.0</p>
         </div>
       </div>
     )
@@ -195,11 +195,15 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
             </div>
 
             {/* Affichage du code en développement */}
-            {generatedCode && (
+            {devCode && (
               <div className="text-sm bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200 p-3 rounded border border-yellow-200 dark:border-yellow-800">
-                <strong>Code de développement:</strong> {generatedCode}
+                <strong>Code de développement:</strong> {devCode}
                 <br />
-                <span className="text-xs">Ce message n'apparaîtra pas en production</span>
+                <span className="text-xs">
+                  {process.env.RESEND_API_KEY
+                    ? "Email envoyé + code affiché"
+                    : "Resend non configuré - code affiché uniquement"}
+                </span>
               </div>
             )}
 
@@ -252,7 +256,7 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
 
       {/* Version du site */}
       <div className="text-center">
-        <p className="text-xs text-gray-400 dark:text-gray-500">Baby Tracker v1.2.0</p>
+        <p className="text-xs text-gray-400 dark:text-gray-500">Baby Tracker v1.3.0</p>
       </div>
     </div>
   )

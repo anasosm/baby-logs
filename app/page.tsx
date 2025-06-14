@@ -32,8 +32,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { useTranslations } from "@/lib/i18n"
-import { getCurrentUser, logout, setUserContext, onAuthStateChange } from "@/lib/auth-magic-link"
-import AuthFormMagicLink from "@/components/auth-form-magic-link"
+import { getCurrentUser, logout, setUserContext, onAuthStateChange } from "@/lib/auth-email"
+import AuthFormEmail from "@/components/auth-form-email"
 import RoomNameDialog from "@/components/room-name-dialog"
 import { supabase } from "@/lib/supabase"
 
@@ -69,44 +69,42 @@ export default function HomePage() {
   useEffect(() => {
     const {
       data: { subscription },
-    } = onAuthStateChange((user) => {
-      console.log("🔄 Auth state change in HomePage:", user?.email)
+    } = onAuthStateChange(async (user) => {
+      console.log("🔄 Auth state change:", user?.email)
       setUser(user)
+
       if (user && mounted) {
-        loadUserRooms()
+        // Configuration automatique de l'utilisateur
+        try {
+          console.log("🔧 Configuration utilisateur automatique...")
+
+          // Créer/mettre à jour l'utilisateur dans la table
+          const { error: userError } = await supabase
+            .from("users")
+            .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
+
+          if (userError) {
+            console.warn("⚠️ Erreur création utilisateur:", userError.message)
+          } else {
+            console.log("✅ Utilisateur configuré dans la base")
+          }
+
+          // Définir le contexte utilisateur
+          await setUserContext(user.email)
+          console.log("✅ Contexte utilisateur défini")
+
+          // Charger les rooms
+          loadUserRooms()
+        } catch (error) {
+          console.warn("⚠️ Erreur configuration automatique:", error.message)
+          // Charger les rooms quand même
+          loadUserRooms()
+        }
       }
     })
 
     return () => subscription.unsubscribe()
   }, [mounted])
-
-  const runDiagnostic = async () => {
-    if (!user) return
-
-    try {
-      console.log("🔍 Lancement du diagnostic RLS pour:", user.email)
-
-      const { data: diagnosticData, error: diagnosticError } = await supabase.rpc("test_user_context_and_rooms", {
-        test_email: user.email,
-      })
-
-      if (diagnosticError) {
-        console.error("❌ Erreur diagnostic:", diagnosticError)
-        setDebugDetails([
-          { step: "Erreur", result: diagnosticError.message, details: "Impossible de lancer le diagnostic" },
-        ])
-      } else {
-        console.log("📊 Résultats diagnostic:", diagnosticData)
-        setDebugDetails(diagnosticData || [])
-      }
-
-      setShowDebugDetails(true)
-    } catch (error) {
-      console.error("💥 Erreur diagnostic:", error)
-      setDebugDetails([{ step: "Erreur", result: error.message, details: "Erreur inattendue" }])
-      setShowDebugDetails(true)
-    }
-  }
 
   const loadUserRooms = async () => {
     if (!user) return
@@ -497,7 +495,7 @@ export default function HomePage() {
             <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Baby Activity Lite</h1>
             <p className="text-gray-600 dark:text-gray-300">{t("track-baby-activities")}</p>
           </div>
-          <AuthFormMagicLink onSuccess={handleAuthSuccess} />
+          <AuthFormEmail onSuccess={handleAuthSuccess} />
         </div>
       </div>
     )
