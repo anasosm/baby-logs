@@ -46,7 +46,6 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
       // En développement, afficher le code généré
       if (result.devCode) {
         setDevCode(result.devCode)
-        console.log("🔑 Code de développement:", result.devCode)
       }
     } else {
       setError(result.error || "Erreur lors de l'envoi du code")
@@ -89,7 +88,6 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
       // En développement, afficher le nouveau code généré
       if (result.devCode) {
         setDevCode(result.devCode)
-        console.log("🔑 Nouveau code de développement:", result.devCode)
       }
       setError("")
     } else {
@@ -193,19 +191,6 @@ export default function AuthFormEmail({ onSuccess }: AuthFormEmailProps): ReactE
                 autoComplete="one-time-code"
               />
             </div>
-
-            {/* Affichage du code en développement */}
-            {devCode && (
-              <div className="text-sm bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200 p-3 rounded border border-yellow-200 dark:border-yellow-800">
-                <strong>Code de développement:</strong> {devCode}
-                <br />
-                <span className="text-xs">
-                  {process.env.RESEND_API_KEY
-                    ? "Email envoyé + code affiché"
-                    : "Resend non configuré - code affiché uniquement"}
-                </span>
-              </div>
-            )}
 
             {error && (
               <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 p-3 rounded">
