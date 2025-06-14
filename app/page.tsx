@@ -438,11 +438,22 @@ export default function HomePage() {
     }
   }
 
-  const handleLogout = () => {
-    logout()
-    setUser(null)
-    setUserRooms([])
-    setDebugInfo(null)
+  const handleLogout = async () => {
+    try {
+      await logout()
+      setUser(null)
+      setUserRooms([])
+      setDebugInfo(null)
+      // Forcer un rechargement pour s'assurer que tout est nettoyé
+      window.location.reload()
+    } catch (error) {
+      console.error("Erreur lors de la déconnexion:", error)
+      // Même en cas d'erreur, nettoyer l'état local
+      setUser(null)
+      setUserRooms([])
+      setDebugInfo(null)
+      window.location.reload()
+    }
   }
 
   const handleAuthSuccess = () => {

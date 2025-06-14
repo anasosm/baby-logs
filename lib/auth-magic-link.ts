@@ -31,15 +31,30 @@ export const setCurrentUser = (user: User) => {
 
 export const logout = async () => {
   try {
-    // Déconnexion Supabase
-    await supabase.auth.signOut()
+    console.log("🚪 Déconnexion en cours...")
 
-    // Nettoyer le localStorage
+    // Déconnexion Supabase
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      console.error("Erreur lors de la déconnexion Supabase:", error)
+    }
+
+    // Nettoyer le localStorage de toute façon
     if (typeof window !== "undefined") {
       localStorage.removeItem("baby-tracker-user")
+      localStorage.clear() // Nettoyer tout le localStorage pour être sûr
     }
+
+    console.log("✅ Déconnexion terminée")
   } catch (error) {
     console.error("Error during logout:", error)
+
+    // Nettoyer le localStorage même en cas d'erreur
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("baby-tracker-user")
+      localStorage.clear()
+    }
   }
 }
 
@@ -159,7 +174,7 @@ export const onAuthStateChange = (callback: (user: User | null) => void) => {
       setCurrentUser(user)
 
       callback(user)
-    } else if (event === "SIGNED_OUT") {
+    } else if (event === "SIGNED_OUT" || !session) {
       // Nettoyer le localStorage
       if (typeof window !== "undefined") {
         localStorage.removeItem("baby-tracker-user")
