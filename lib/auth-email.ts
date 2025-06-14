@@ -48,7 +48,7 @@ export const setUserContext = async (email: string) => {
   }
 }
 
-// Fonction pour demander un code d'authentification avec Resend
+// Fonction pour demander un code d'authentification
 export const requestAuthCode = async (
   email: string,
 ): Promise<{ success: boolean; error?: string; devCode?: string }> => {
@@ -76,10 +76,16 @@ export const requestAuthCode = async (
     let result
     try {
       const responseText = await response.text()
-      console.log("📄 Réponse brute:", responseText)
+      console.log("📄 Réponse brute:", responseText.substring(0, 200) + "...")
 
       if (!responseText) {
         return { success: false, error: "Réponse vide du serveur" }
+      }
+
+      // Vérifier si c'est du HTML (erreur 500)
+      if (responseText.trim().startsWith("<") || responseText.includes("Internal Server Error")) {
+        console.error("❌ Réponse HTML reçue (erreur serveur)")
+        return { success: false, error: "Erreur serveur interne" }
       }
 
       result = JSON.parse(responseText)
@@ -119,37 +125,49 @@ export const verifyAuthCode = async (email: string, code: string): Promise<{ suc
 
     console.log("🔍 Vérification du code pour:", normalizedEmail)
 
-    // Appeler la fonction pour vérifier le code
-    const { data, error } = await supabase.rpc("verify_auth_code", {
-      p_email: normalizedEmail,
-      p_code: code.trim(),
+    // Utiliser l'API route pour la vérification
+    const response = await fetch("/api/auth/verify-code", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: normalizedEmail, code: code.trim() }),
     })
 
-    if (error) {
-      console.error("❌ Erreur vérification code:", error)
-      return { success: false, error: "Erreur lors de la vérification du code" }
+    let result
+    try {
+      const responseText = await response.text()
+      console.log("📄 Réponse vérification:", responseText.substring(0, 200) + "...")
+
+      if (!responseText || responseText.trim().startsWith("<")) {
+        return { success: false, error: "Erreur serveur lors de la vérification" }
+      }
+
+      result = JSON.parse(responseText)
+    } catch (parseError) {
+      console.error("❌ Erreur parsing vérification:", parseError)
+      return { success: false, error: "Réponse serveur invalide" }
     }
 
-    if (!data || data.length === 0) {
-      return { success: false, error: "Aucune réponse du serveur" }
+    if (!response.ok) {
+      return { success: false, error: result.error || "Erreur lors de la vérification" }
     }
 
-    const result = data[0]
-    if (!result.success) {
-      return { success: false, error: result.message }
+    if (result.success) {
+      // Définir le contexte utilisateur
+      await setUserContext(normalizedEmail)
+
+      // Sauvegarder l'utilisateur connecté
+      setCurrentUser({ email: normalizedEmail })
+
+      // Nettoyer l'email temporaire
+      localStorage.removeItem("baby-tracker-auth-email")
+
+      console.log("✅ Authentification réussie")
+      return { success: true }
+    } else {
+      return { success: false, error: result.error || "Code invalide" }
     }
-
-    // Définir le contexte utilisateur
-    await setUserContext(normalizedEmail)
-
-    // Sauvegarder l'utilisateur connecté
-    setCurrentUser({ email: normalizedEmail })
-
-    // Nettoyer l'email temporaire
-    localStorage.removeItem("baby-tracker-auth-email")
-
-    console.log("✅ Authentification réussie")
-    return { success: true }
   } catch (error) {
     console.error("💥 Erreur verify auth code:", error)
     return { success: false, error: "Erreur de vérification" }
