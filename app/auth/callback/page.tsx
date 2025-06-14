@@ -8,72 +8,138 @@ import { Baby } from "lucide-react"
 
 export default function AuthCallbackPage() {
   const router = useRouter()
-  const [status, setStatus] = useState("Connexion en cours...")
+  const [status, setStatus] = useState("Traitement de l'authentification...")
 
   useEffect(() => {
+    let mounted = true
+
     const handleAuthCallback = async () => {
       try {
-        setStatus("Traitement de l'authentification...")
+        console.log("🔗 URL actuelle:", window.location.href)
+        console.log("🔗 Hash:", window.location.hash)
 
-        // Supabase gère automatiquement les tokens dans l'URL
-        // On n'a qu'à récupérer la session
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession()
+        setStatus("Vérification des tokens...")
 
-        console.log("🔍 Session récupérée:", session?.user?.email)
+        // Vérifier s'il y a des tokens dans l'URL
+        const hashParams = new URLSearchParams(window.location.hash.substring(1))
+        const accessToken = hashParams.get("access_token")
+        const refreshToken = hashParams.get("refresh_token")
 
-        if (error) {
-          console.error("❌ Erreur session:", error)
-          setStatus("Erreur d'authentification")
-          setTimeout(() => router.push("/"), 3000)
-          return
-        }
+        console.log("🔑 Access token présent:", !!accessToken)
+        console.log("🔑 Refresh token présent:", !!refreshToken)
 
-        if (session?.user) {
-          console.log("✅ Utilisateur connecté:", session.user.email)
-          setStatus("Connexion réussie ! Configuration du compte...")
+        if (accessToken) {
+          setStatus("Tokens trouvés, configuration de la session...")
 
-          const user = {
-            id: session.user.id,
-            email: session.user.email!,
+          // Définir la session avec les tokens
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken || "",
+          })
+
+          if (error) {
+            console.error("❌ Erreur setSession:", error)
+            setStatus("Erreur lors de la configuration de la session")
+            setTimeout(() => router.push("/"), 3000)
+            return
           }
 
-          try {
-            // Créer ou mettre à jour l'utilisateur dans notre table
-            const { error: userError } = await supabase
-              .from("users")
-              .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
+          if (data.user) {
+            console.log("✅ Session configurée pour:", data.user.email)
+            setStatus("Session configurée ! Finalisation...")
 
-            if (userError) {
-              console.warn("⚠️ Erreur création utilisateur:", userError)
+            const user = {
+              id: data.user.id,
+              email: data.user.email!,
             }
 
-            // Définir le contexte utilisateur
-            await setUserContext(user.email)
+            try {
+              // Créer ou mettre à jour l'utilisateur dans notre table
+              await supabase
+                .from("users")
+                .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
 
-            // Sauvegarder l'utilisateur connecté
-            setCurrentUser(user)
+              // Définir le contexte utilisateur
+              await setUserContext(user.email)
 
-            setStatus("Redirection vers l'application...")
+              // Sauvegarder l'utilisateur connecté
+              setCurrentUser(user)
 
-            // Rediriger vers la page principale
-            setTimeout(() => {
-              router.push("/")
-            }, 1000)
-          } catch (setupError) {
-            console.error("⚠️ Erreur configuration utilisateur:", setupError)
-            // Continuer quand même vers l'application
-            setCurrentUser(user)
-            setTimeout(() => {
-              router.push("/")
-            }, 1000)
+              setStatus("Redirection vers l'application...")
+
+              // Nettoyer l'URL et rediriger
+              if (mounted) {
+                window.history.replaceState({}, document.title, "/")
+                setTimeout(() => {
+                  router.push("/")
+                }, 1000)
+              }
+            } catch (setupError) {
+              console.error("⚠️ Erreur configuration:", setupError)
+              // Continuer quand même
+              setCurrentUser(user)
+              if (mounted) {
+                window.history.replaceState({}, document.title, "/")
+                setTimeout(() => {
+                  router.push("/")
+                }, 1000)
+              }
+            }
           }
         } else {
-          console.log("❌ Aucune session trouvée")
-          setStatus("Aucune session trouvée")
-          setTimeout(() => router.push("/"), 2000)
+          // Pas de tokens dans l'URL, essayer getSession
+          setStatus("Vérification de la session existante...")
+
+          const {
+            data: { session },
+            error,
+          } = await supabase.auth.getSession()
+
+          console.log("📋 Session récupérée:", session?.user?.email)
+
+          if (error) {
+            console.error("❌ Erreur getSession:", error)
+            setStatus("Erreur de session")
+            setTimeout(() => router.push("/"), 3000)
+            return
+          }
+
+          if (session?.user) {
+            console.log("✅ Session existante trouvée:", session.user.email)
+            setStatus("Session trouvée ! Redirection...")
+
+            const user = {
+              id: session.user.id,
+              email: session.user.email!,
+            }
+
+            try {
+              await supabase
+                .from("users")
+                .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
+
+              await setUserContext(user.email)
+              setCurrentUser(user)
+
+              if (mounted) {
+                setTimeout(() => {
+                  router.push("/")
+                }, 1000)
+              }
+            } catch (setupError) {
+              console.error("⚠️ Erreur configuration:", setupError)
+              setCurrentUser(user)
+              if (mounted) {
+                setTimeout(() => {
+                  router.push("/")
+                }, 1000)
+              }
+            }
+          } else {
+            console.log("❌ Aucune session trouvée")
+            setStatus("Aucune session trouvée")
+            setTimeout(() => router.push("/"), 2000)
+          }
         }
       } catch (error) {
         console.error("💥 Erreur callback:", error)
@@ -82,10 +148,51 @@ export default function AuthCallbackPage() {
       }
     }
 
-    // Attendre un peu pour que Supabase traite l'URL
-    const timer = setTimeout(handleAuthCallback, 500)
+    // Écouter les changements d'authentification
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log("🔄 Auth state change:", event, session?.user?.email)
 
-    return () => clearTimeout(timer)
+      if (event === "SIGNED_IN" && session?.user && mounted) {
+        console.log("✅ Connexion détectée via onAuthStateChange")
+        setStatus("Connexion détectée ! Configuration...")
+
+        const user = {
+          id: session.user.id,
+          email: session.user.email!,
+        }
+
+        try {
+          await supabase
+            .from("users")
+            .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
+
+          await setUserContext(user.email)
+          setCurrentUser(user)
+
+          setStatus("Redirection...")
+          setTimeout(() => {
+            router.push("/")
+          }, 1000)
+        } catch (setupError) {
+          console.error("⚠️ Erreur configuration:", setupError)
+          setCurrentUser(user)
+          setTimeout(() => {
+            router.push("/")
+          }, 1000)
+        }
+      }
+    })
+
+    // Démarrer le processus après un court délai
+    const timer = setTimeout(handleAuthCallback, 1000)
+
+    return () => {
+      mounted = false
+      clearTimeout(timer)
+      subscription.unsubscribe()
+    }
   }, [router])
 
   return (
@@ -98,6 +205,15 @@ export default function AuthCallbackPage() {
             <div className="flex justify-center">
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
             </div>
+          </div>
+          <div className="text-xs text-gray-500 dark:text-gray-400 mt-4">
+            <p>Si cette page ne se charge pas, vérifiez la console pour plus d'informations</p>
+            <button
+              onClick={() => (window.location.href = "/")}
+              className="mt-2 text-blue-500 hover:text-blue-700 underline"
+            >
+              Retour à l'accueil
+            </button>
           </div>
         </div>
       </div>

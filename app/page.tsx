@@ -34,12 +34,8 @@ import { Badge } from "@/components/ui/badge"
 import { useTranslations } from "@/lib/i18n"
 import { getCurrentUser, logout, setUserContext, onAuthStateChange } from "@/lib/auth-magic-link"
 import AuthFormMagicLink from "@/components/auth-form-magic-link"
-import RoomNameDialog from "@/components/room-name-dialog" // Import RoomNameDialog
-import { createClient } from "@supabase/supabase-js" // Import supabase
-
-const supabaseUrl = "https://your-supabase-url.supabase.co"
-const supabaseKey = "your-supabase-key"
-const supabase = createClient(supabaseUrl, supabaseKey)
+import RoomNameDialog from "@/components/room-name-dialog"
+import { supabase } from "@/lib/supabase"
 
 export default function HomePage() {
   const [joinCode, setJoinCode] = useState("")
@@ -74,6 +70,7 @@ export default function HomePage() {
     const {
       data: { subscription },
     } = onAuthStateChange((user) => {
+      console.log("🔄 Auth state change in HomePage:", user?.email)
       setUser(user)
       if (user && mounted) {
         loadUserRooms()
