@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Baby, Users, LogOut, RefreshCw, Trash2, AlertCircle, Bug, Crown, UserCheck, Edit2 } from "lucide-react"
+import { DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Baby, Users, LogOut, RefreshCw, Trash2, AlertCircle, Bug, Crown, UserCheck, Edit2, MoreVertical } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { LanguageToggle } from "@/components/language-toggle"
 import AuthFormEmail from "@/components/auth-form-email"
@@ -459,7 +460,7 @@ export default function HomePage() {
             <div className="flex justify-center mb-4">
               <Baby className="h-16 w-16 text-blue-500 dark:text-blue-400" />
             </div>
-            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">{t("baby-tracker")}</h1>
+            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Baby Activity Lite</h1>
             <p className="text-gray-600 dark:text-gray-300">{t("track-baby-activities")}</p>
           </div>
           <AuthFormEmail onSuccess={handleAuthSuccess} />
@@ -497,6 +498,15 @@ export default function HomePage() {
                 <RefreshCw className="h-4 w-4" />
                 </Button>
             */}
+            <Button
+                variant="ghost"
+                size="sm"
+                onClick={loadUserRooms}
+                className="dark:text-gray-100"
+                title={t("reload-rooms")}
+                >
+                <RefreshCw className="h-4 w-4" />
+            </Button>
             <Button variant="ghost" size="sm" onClick={handleLogout} className="dark:text-gray-100">
               <LogOut className="h-4 w-4" />
             </Button>
@@ -509,7 +519,7 @@ export default function HomePage() {
           <div className="flex justify-center mb-4">
             <Baby className="h-16 w-16 text-blue-500 dark:text-blue-400" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">{t("baby-tracker")}</h1>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Baby Activity Lite</h1>
           <p className="text-gray-600 dark:text-gray-300">{t("track-baby-activities")}</p>
         </div>
 
@@ -574,26 +584,30 @@ export default function HomePage() {
                       </div>
                     </Button>
                     {room.is_owner && (
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="flex-shrink-0 text-blue-500 hover:text-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900/20"
-                          onClick={() => handleEditRoomName(room.id, room.name)}
-                          title="Modifier le nom"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="flex-shrink-0 text-red-500 hover:text-red-700 hover:bg-red-100 dark:hover:bg-red-900/20"
-                          onClick={() => handleDeleteRoom(room.id, room.code)}
-                          title="Supprimer cette room"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                    <div className="flex-shrink-0">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-gray-500 hover:text-gray-700 dark:hover:text-white"
+        >
+          <MoreVertical className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuItem onClick={() => handleEditRoomName(room.id, room.name)}>
+          ✏️ Modifier
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => handleDeleteRoom(room.id, room.code)}
+          className="text-red-600 dark:text-red-400"
+        >
+          🗑️ Supprimer
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>
                     )}
                   </div>
                 ))}

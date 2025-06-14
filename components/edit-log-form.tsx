@@ -124,11 +124,11 @@ export default function EditLogForm({ log, onUpdateLog, onDeleteLog, onCancel }:
           </div>
 
           <div className="flex gap-4">
-            <Badge variant={pipi ? "default" : "outline"} onClick={() => setPipi(!pipi)} className={`cursor-pointer px-4 py-2 text-md ${pipi ? "bg-yellow-400 text-black" : "bg-gray-200 dark:bg-gray-600"}`}>
-              💧 Urine
+            <Badge variant={pipi ? "default" : "outline"} onClick={() => setPipi(!pipi)} className={`cursor-pointer px-3 py-2 text-sm dark:bg-gray-700 dark:text-gray-100`}>
+              💧 A fait pipi
             </Badge>
-            <Badge variant={caca ? "default" : "outline"} onClick={() => setCaca(!caca)} className={`cursor-pointer px-4 py-2 text-md ${caca ? "bg-orange-500 text-white" : "bg-gray-200 dark:bg-gray-600"}`}>
-              💩 Selles
+            <Badge variant={caca ? "default" : "outline"} onClick={() => setCaca(!caca)} className={`cursor-pointer px-3 py-2 text-sm dark:bg-gray-700 dark:text-gray-100`}>
+              💩 A fait caca
             </Badge>
           </div>
 
