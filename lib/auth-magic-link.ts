@@ -77,22 +77,27 @@ export const sendMagicLink = async (email: string): Promise<{ success: boolean; 
 
     const normalizedEmail = email.trim().toLowerCase()
 
+    console.log("📧 Envoi Magic Link vers:", normalizedEmail)
+    console.log("🔗 URL de redirection:", `${window.location.origin}/auth/callback`)
+
     // Envoyer le Magic Link via Supabase Auth
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
+        shouldCreateUser: true,
       },
     })
 
     if (error) {
-      console.error("Error sending magic link:", error)
+      console.error("❌ Erreur envoi Magic Link:", error)
       return { success: false, error: error.message || "Erreur lors de l'envoi du lien" }
     }
 
+    console.log("✅ Magic Link envoyé avec succès")
     return { success: true }
   } catch (error) {
-    console.error("Send magic link error:", error)
+    console.error("💥 Erreur inattendue:", error)
     return { success: false, error: "Erreur de connexion" }
   }
 }
@@ -156,7 +161,7 @@ const createOrUpdateUser = async (email: string) => {
 // Fonction pour écouter les changements d'authentification
 export const onAuthStateChange = (callback: (user: User | null) => void) => {
   return supabase.auth.onAuthStateChange(async (event, session) => {
-    console.log("Auth state changed:", event, session?.user?.email)
+    console.log("🔄 Auth state changed:", event, session?.user?.email)
 
     if (event === "SIGNED_IN" && session?.user) {
       const user: User = {
