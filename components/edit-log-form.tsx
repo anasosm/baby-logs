@@ -33,13 +33,14 @@ export default function EditLogForm({ log, onUpdateLog, onDeleteLog, onCancel }:
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [milkQuantity, setMilkQuantity] = useState("");
-  const [milkType, setMilkType] = useState<"maternel" | "formule">("maternel");
+  const [milkType, setMilkType] = useState<"maternel" | "formule">("formule");
   const [pipi, setPipi] = useState(false);
   const [caca, setCaca] = useState(false);
   const [remarque, setRemarque] = useState("");
   const [poids, setPoids] = useState("");
 
   useEffect(() => {
+    console.log('log.milkType', log.milkType);
     const [initDate, initTime] = log.timestamp.split("T");
     setDate(initDate);
     setTime(initTime.slice(0, 5));
@@ -153,7 +154,6 @@ export default function EditLogForm({ log, onUpdateLog, onDeleteLog, onCancel }:
               onChange={(e) => setRemarque(e.target.value)}
             />
           </div>
-
           <div className="flex gap-2">
             <Button type="submit" className="flex-1">
               Sauvegarder
