@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { supabaseAdmin as supabase } from "@/lib/supabaseAdmin"
 
 // Fonction utilitaire pour retourner toujours du JSON
 function jsonResponse(data: any, status = 200) {
@@ -44,8 +45,8 @@ export async function POST(request: NextRequest) {
 
     // Créer le client Supabase
     try {
-      const { createClient } = await import("@supabase/supabase-js")
-      const supabase = createClient(supabaseUrl, supabaseServiceKey)
+        //const { createClient } = await import("@supabase/supabase-js")
+        //const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
       console.log("✅ Client Supabase créé pour vérification")
 

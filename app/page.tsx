@@ -70,7 +70,6 @@ export default function HomePage() {
     const {
       data: { subscription },
     } = onAuthStateChange(async (user) => {
-      console.log("🔄 Auth state change:", user?.email)
       setUser(user)
 
       if (user && mounted) {

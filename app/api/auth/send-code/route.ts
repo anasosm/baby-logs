@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
+import { supabaseAdmin as supabase } from "@/lib/supabaseAdmin"
 
 // Fonction utilitaire pour retourner toujours du JSON
 function jsonResponse(data: any, status = 200) {
@@ -165,16 +166,17 @@ export async function POST(request: NextRequest) {
     // Sauvegarder le code en base de données si possible
     if (supabaseUrl && supabaseServiceKey) {
       try {
-        const { createClient } = await import("@supabase/supabase-js")
-        const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
+        //const { createClient } = await import("@supabase/supabase-js")
+        //const supabase = createClient(supabaseUrl, supabaseServiceKey)
+        
         const expiresAt = new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
 
         // Supprimer les anciens codes pour cet email
-        await supabase.from("auth_codes").delete().eq("email", normalizedEmail)
+        await supabaseAdmin.from("auth_codes").delete().eq("email", normalizedEmail)
 
         // Insérer le nouveau code
-        const { error: insertError } = await supabase.from("auth_codes").insert({
+        const { error: insertError } = await supabaseAdmin.from("auth_codes").insert({
           email: normalizedEmail,
           code: authCode,
           expires_at: expiresAt.toISOString(),

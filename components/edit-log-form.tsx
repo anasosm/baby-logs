@@ -15,7 +15,7 @@ interface BabyLog {
   id: string;
   timestamp: string;
   milkQuantity: number;
-  milkType: "maternel" | "formule";
+  milkType: "formule" | "maternel";
   pipi: boolean;
   caca: boolean;
   remarque: string;
@@ -33,19 +33,18 @@ export default function EditLogForm({ log, onUpdateLog, onDeleteLog, onCancel }:
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [milkQuantity, setMilkQuantity] = useState("");
-  const [milkType, setMilkType] = useState<"maternel" | "formule">("formule");
+  const [milkType, setMilkType] = useState<"formule" | "maternel">("formule");
   const [pipi, setPipi] = useState(false);
   const [caca, setCaca] = useState(false);
   const [remarque, setRemarque] = useState("");
   const [poids, setPoids] = useState("");
 
   useEffect(() => {
-    console.log('log.milkType', log.milkType);
     const [initDate, initTime] = log.timestamp.split("T");
     setDate(initDate);
     setTime(initTime.slice(0, 5));
     setMilkQuantity(log.milkQuantity.toString());
-    setMilkType(log.milkType);
+    setMilkType(log.milkType as "formule" | "maternel");
     setPipi(log.pipi);
     setCaca(log.caca);
     setRemarque(log.remarque || "");
@@ -113,9 +112,11 @@ export default function EditLogForm({ log, onUpdateLog, onDeleteLog, onCancel }:
 
           <div>
             <Label>Type de lait</Label>
-            <Select value={milkType} onValueChange={(value: "maternel" | "formule") => setMilkType(value)}>
+            <Select value={milkType} onValueChange={(value: "formule" | "maternel") => setMilkType(value)}>
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue placeholder="Choisir un type de lait">
+                    {milkType === "maternel" ? "Lait maternel" : "Lait en formule"}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="maternel">Lait maternel</SelectItem>
