@@ -146,7 +146,6 @@ export default function RoomPage() {
     if (!user || !roomCode) return
 
     try {
-      console.log("🔍 Diagnostic room pour:", roomCode, "user:", user.email)
 
       const { data: diagnosticData, error: diagnosticError } = await supabase.rpc("diagnose_babies_and_logs", {
         test_email: user.email,

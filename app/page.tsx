@@ -70,7 +70,6 @@ export default function HomePage() {
     const {
       data: { subscription },
     } = onAuthStateChange(async (user) => {
-      console.log("🔄 Auth state change:", user?.email)
       setUser(user)
 
       if (user && mounted) {
@@ -172,7 +171,6 @@ export default function HomePage() {
       const roomCode = generateRoomCode()
       await setUserContext(user.email)
 
-      console.log("🏗️ Création room avec nom:", roomName, "code:", roomCode, "pour:", user.email)
 
       // Essayer d'abord la fonction sécurisée
       try {
@@ -185,7 +183,6 @@ export default function HomePage() {
         if (!createError && createResult && createResult.length > 0) {
           const result = createResult[0]
           if (result.success) {
-            console.log("✅ Room créée avec fonction sécurisée:", result)
             setDebugInfo(`Room "${result.room_name}" créée avec succès`)
 
             // Recharger la liste des rooms et rediriger
@@ -216,7 +213,6 @@ export default function HomePage() {
         if (!simpleError && simpleResult && simpleResult.length > 0) {
           const result = simpleResult[0]
           if (result.success) {
-            console.log("✅ Room créée avec fonction simple:", result)
             setDebugInfo(`Room "${result.room_name}" créée avec succès (fonction simple)`)
 
             // Recharger la liste des rooms et rediriger
@@ -247,7 +243,6 @@ export default function HomePage() {
         if (!fallbackError && fallbackResult && fallbackResult.length > 0) {
           const result = fallbackResult[0]
           if (result.success) {
-            console.log("✅ Room créée avec fonction fallback:", result)
             setDebugInfo(`Room "${result.room_name}" créée avec succès (fallback)`)
 
             // Recharger la liste des rooms et rediriger
@@ -310,7 +305,6 @@ export default function HomePage() {
         }
 
         if (data && data.length > 0 && data[0].success) {
-          console.log("✅ Nom de room modifié:", data[0].message)
           setDebugInfo(`Nom de room modifié: "${roomName}"`)
 
           // Mettre à jour la liste des rooms
