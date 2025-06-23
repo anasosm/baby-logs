@@ -11,7 +11,7 @@ interface BabyLog {
   id: string
   timestamp: string
   milkQuantity: number
-  milkType: "formule" | "maternel"
+  milkType: "maternel" | "formule"
   pipi: boolean
   caca: boolean
   remarque: string

@@ -28,7 +28,7 @@ interface BabyLog {
   id: string
   timestamp: string
   milkQuantity: number
-  milkType: "formule" | "maternel"
+  milkType: "maternel" | "formule"
   pipi: boolean
   caca: boolean
   remarque: string
@@ -176,6 +176,7 @@ export default function RoomPage() {
 
     try {
       setError(null)
+      console.log("🔍 Chargement room:", roomCode, "pour user:", user.email)
 
       // Définir le contexte utilisateur
       await setUserContext(user.email)
@@ -198,6 +199,7 @@ export default function RoomPage() {
       }
 
       const access = accessData[0]
+      console.log("🔐 Accès vérifié:", access)
 
       if (!access.has_access) {
         setError("Accès non autorisé à cette room")
@@ -212,6 +214,7 @@ export default function RoomPage() {
         })
 
         if (!completeError && completeData && completeData.length > 0) {
+          console.log("✅ Données complètes récupérées:", completeData)
 
           // Organiser les données
           const roomData = completeData[0]
