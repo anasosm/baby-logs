@@ -66,44 +66,58 @@ export default function HomePage() {
     }
   }, [user, mounted])
 
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = onAuthStateChange(async (user) => {
-      setUser(user)
+useEffect(() => {
+  const {
+    data: { subscription },
+  } = onAuthStateChange(async (authUser) => {
+    if (!authUser) {
+      console.warn("🔐 Utilisateur non authentifié, onAuthStateChange ignoré")
+      setUser(null)
+      return
+    }
 
-      if (user && mounted) {
-        // Configuration automatique de l'utilisateur
-        try {
-          console.log("🔧 Configuration utilisateur automatique...")
+    const session = await supabase.auth.getSession()
+    const currentSession = session.data.session
+    if (!currentSession) {
+      console.warn("⚠️ Pas de session active, annulation de la configuration utilisateur")
+      return
+    }
 
-          // Créer/mettre à jour l'utilisateur dans la table
-          const { error: userError } = await supabase
-            .from("users")
-            .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
+    setUser(authUser)
 
-          if (userError) {
-            console.warn("⚠️ Erreur création utilisateur:", userError.message)
-          } else {
-            console.log("✅ Utilisateur configuré dans la base")
-          }
+    if (mounted) {
+      console.log("🔧 Configuration utilisateur automatique...")
 
-          // Définir le contexte utilisateur
-          await setUserContext(user.email)
-          console.log("✅ Contexte utilisateur défini")
+      try {
+        const { error: userError } = await supabase
+          .from("users")
+          .upsert(
+            {
+              email: authUser.email,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "email" }
+          )
 
-          // Charger les rooms
-          loadUserRooms()
-        } catch (error) {
-          console.warn("⚠️ Erreur configuration automatique:", error.message)
-          // Charger les rooms quand même
-          loadUserRooms()
+        if (userError) {
+          console.warn("⚠️ Erreur création utilisateur:", userError.message)
+        } else {
+          console.log("✅ Utilisateur configuré dans la base")
         }
-      }
-    })
 
-    return () => subscription.unsubscribe()
-  }, [mounted])
+        await setUserContext(authUser.email)
+        console.log("✅ Contexte utilisateur défini")
+
+        await loadUserRooms()
+      } catch (error: any) {
+        console.error("💥 Erreur lors de la configuration automatique:", error.message)
+        await loadUserRooms()
+      }
+    }
+  })
+
+  return () => subscription.unsubscribe()
+}, [mounted])
 
   const loadUserRooms = async () => {
     if (!user) return
