@@ -36,15 +36,39 @@ function groupLogsByDay(logs: BabyLog[]) {
 
   return Object.entries(grouped)
     .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
-    .map(([date, logs]) => ({
-      date,
-      logs: logs.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
-      totals: {
-        milk: logs.reduce((sum, log) => sum + (log.milkQuantity || 0), 0),
-        pipi: logs.filter((log) => log.pipi).length,
-        caca: logs.filter((log) => log.caca).length,
-      },
-    }))
+    .map(([date, logs]) => {
+      const sortedLogs = [...logs].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+      let totalMinutes = 0
+      if (sortedLogs.length > 1) {
+        for (let i = 1; i < sortedLogs.length; i++) {
+          const time1 = new Date(sortedLogs[i].timestamp).getTime()
+          const time2 = new Date(sortedLogs[i - 1].timestamp).getTime()
+          const diff = Math.abs(time1 - time2)
+          totalMinutes += diff / (1000 * 60)
+        }
+      }
+      const avgMinutes = sortedLogs.length > 1 ? totalMinutes / (sortedLogs.length - 1) : 0
+
+      return {
+        date,
+        logs: logs.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
+        totals: {
+          milk: logs.reduce((sum, log) => sum + (log.milkQuantity || 0), 0),
+          pipi: logs.filter((log) => log.pipi).length,
+          caca: logs.filter((log) => log.caca).length,
+          avgTime: avgMinutes,
+        },
+      }
+    })
+}
+
+function formatDuration(minutes: number) {
+  if (minutes < 1) return "N/A"
+  const h = Math.floor(minutes / 60)
+  const m = Math.round(minutes % 60)
+  if (h > 0 && m > 0) return `${h}h ${m}m`
+  if (h > 0) return `${h}h`
+  return `${m}m`
 }
 
 function formatDateFrench(dateStr: string) {
@@ -97,9 +121,9 @@ export default function LogsTable({ logs, onEditLog, onDeleteLog }: LogsTablePro
       {groupedLogs.map((group) => (
         <Card key={group.date} className="overflow-hidden">
           <CardHeader className="bg-primary/10 py-2 px-4 cursor-pointer" onClick={() => toggleDay(group.date)}>
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center">
               <CardTitle className="text-lg font-medium">{formatDateFrench(group.date)}</CardTitle>
-              <div className="flex gap-3">
+              <div className="flex gap-3 mt-2 sm:mt-0">
                 <Badge variant="outline" className="bg-blue-100 dark:bg-blue-900">
                   🍼 {group.totals.milk} ml
                 </Badge>
@@ -108,6 +132,9 @@ export default function LogsTable({ logs, onEditLog, onDeleteLog }: LogsTablePro
                 </Badge>
                 <Badge variant="outline" className="bg-amber-100 dark:bg-amber-900">
                   💩 {group.totals.caca}
+                </Badge>
+                <Badge variant="outline" className="bg-gray-100 dark:bg-gray-800">
+                  ⏱️ {formatDuration(group.totals.avgTime)}
                 </Badge>
               </div>
             </div>

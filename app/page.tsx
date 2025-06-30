@@ -67,39 +67,46 @@ export default function HomePage() {
   }, [user, mounted])
 
   useEffect(() => {
+    let isProcessing = false;
     const {
       data: { subscription },
     } = onAuthStateChange(async (user) => {
-      console.log("🔄 Auth state change:", user?.email)
-      setUser(user)
+      if (isProcessing) return;
+      isProcessing = true;
+      try {
+        console.log("🔄 Auth state change:", user?.email)
+        setUser(user)
 
-      if (user && mounted) {
-        // Configuration automatique de l'utilisateur
-        try {
-          console.log("🔧 Configuration utilisateur automatique...")
+        if (user && mounted) {
+          // Configuration automatique de l'utilisateur
+          try {
+            console.log("🔧 Configuration utilisateur automatique...")
 
-          // Créer/mettre à jour l'utilisateur dans la table
-          const { error: userError } = await supabase
-            .from("users")
-            .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
+            // Créer/mettre à jour l'utilisateur dans la table
+            const { error: userError } = await supabase
+              .from("users")
+              .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
 
-          if (userError) {
-            console.warn("⚠️ Erreur création utilisateur:", userError.message)
-          } else {
-            console.log("✅ Utilisateur configuré dans la base")
+            if (userError) {
+              console.warn("⚠️ Erreur création utilisateur:", userError.message)
+            } else {
+              console.log("✅ Utilisateur configuré dans la base")
+            }
+
+            // Définir le contexte utilisateur
+            await setUserContext(user.email)
+            console.log("✅ Contexte utilisateur défini")
+
+            // Charger les rooms
+            loadUserRooms()
+          } catch (error) {
+            console.warn("⚠️ Erreur configuration automatique:", error.message)
+            // Charger les rooms quand même
+            loadUserRooms()
           }
-
-          // Définir le contexte utilisateur
-          await setUserContext(user.email)
-          console.log("✅ Contexte utilisateur défini")
-
-          // Charger les rooms
-          loadUserRooms()
-        } catch (error) {
-          console.warn("⚠️ Erreur configuration automatique:", error.message)
-          // Charger les rooms quand même
-          loadUserRooms()
         }
+      } finally {
+        isProcessing = false;
       }
     })
 

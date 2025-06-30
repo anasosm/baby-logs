@@ -792,6 +792,12 @@ export default function RoomPage() {
                 */}
 
                 
+                
+                <Card className="dark:bg-gray-800 dark:border-gray-700">
+                  <CardHeader>
+                    <CardTitle className="dark:text-gray-100">Journal de {selectedBaby.name}</CardTitle>
+                  </CardHeader>
+                </Card>
                 <div>
                   {canEdit &&  
                     <div>
@@ -804,7 +810,7 @@ export default function RoomPage() {
                                 <Plus size={32} strokeWidth={3} className="h-4 w-4 mr-2" /> Ajouter une activité
                             </Button>
                         )}
-                        {showAddLogForm && <AddLogForm onAddLog={addLog} />}
+                        {showAddLogForm && <AddLogForm onAddLog={addLog} onCancel={() => setShowAddLogForm(false)} />}
                     </div>}
                   {!canEdit && (
                     <div className="text-center py-8">
@@ -815,14 +821,7 @@ export default function RoomPage() {
                     </div>
                   )}
                 </div>
-                <Card className="dark:bg-gray-800 dark:border-gray-700">
-                  <CardHeader>
-                    <CardTitle className="dark:text-gray-100">Journal d’activités ({selectedBaby.name})</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <LogsTable logs={selectedBaby.logs} onEditLog={canEdit ? setEditingLog : undefined} />
-                  </CardContent>
-                </Card>
+                <LogsTable logs={selectedBaby.logs} onEditLog={canEdit ? setEditingLog : undefined} />
               </>
             )}
           </div>

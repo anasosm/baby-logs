@@ -24,17 +24,18 @@ interface BabyLog {
 
 interface AddLogFormProps {
   onAddLog: (log: BabyLog) => void;
+  onCancel: () => void;
 }
 
-export default function AddLogForm({ onAddLog }: AddLogFormProps) {
-    const [date, setDate] = useState(() => getCurrentLocalDateTime().split("T")[0]);
-    const [time, setTime] = useState(() => getCurrentLocalDateTime().split("T")[1]);
-    const [milkQuantity, setMilkQuantity] = useState("");
-    const [milkType, setMilkType] = useState<"maternel" | "formule">("maternel");
-    const [pipi, setPipi] = useState(false);
-    const [caca, setCaca] = useState(false);
-    const [remarque, setRemarque] = useState("");
-    const [poids, setPoids] = useState("");
+export default function AddLogForm({ onAddLog, onCancel }: AddLogFormProps) {
+  const [date, setDate] = useState(() => getCurrentLocalDateTime().split("T")[0]);
+  const [time, setTime] = useState(() => getCurrentLocalDateTime().split("T")[1]);
+  const [milkQuantity, setMilkQuantity] = useState("");
+  const [milkType, setMilkType] = useState<"maternel" | "formule">("formule");
+  const [pipi, setPipi] = useState(false);
+  const [caca, setCaca] = useState(false);
+  const [remarque, setRemarque] = useState("");
+  const [poids, setPoids] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +64,7 @@ export default function AddLogForm({ onAddLog }: AddLogFormProps) {
     setPoids("");
   };
 
-   const setCurrentDateTime = () => {
+  const setCurrentDateTime = () => {
     const now = getCurrentLocalDateTime().split("T");
     setDate(now[0]);
     setTime(now[1]);
@@ -89,7 +90,7 @@ export default function AddLogForm({ onAddLog }: AddLogFormProps) {
             <Input id="milkQuantity" type="number" placeholder="Ex: 120" value={milkQuantity} onChange={(e) => setMilkQuantity(e.target.value)} min="0" />
           </div>
 
-          <div>
+          <div className="mb-20">
             <Label>Type de lait</Label>
             <Select value={milkType} onValueChange={(value: "maternel" | "formule") => setMilkType(value)}>
               <SelectTrigger>
@@ -123,6 +124,9 @@ export default function AddLogForm({ onAddLog }: AddLogFormProps) {
 
           <Button type="submit" className="w-full">
             Ajouter l'entrée
+          </Button>
+          <Button type="button" variant="outline" onClick={onCancel} className="w-full">
+            Annuler
           </Button>
         </form>
       </CardContent>
