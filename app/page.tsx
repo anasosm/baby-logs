@@ -67,96 +67,34 @@ export default function HomePage() {
   }, [user, mounted])
 
   useEffect(() => {
-    let isProcessing = false;
-    const {
-      data: { subscription },
-    } = onAuthStateChange(async (user) => {
-      if (isProcessing) return;
-      isProcessing = true;
+    let isProcessing = false
+    const { data: { subscription } } = onAuthStateChange(async (user) => {
+      if (isProcessing) return
+      isProcessing = true
       try {
-        console.log("🔄 Auth state change:", user?.email)
         setUser(user)
-
-        if (user && mounted) {
-          // Configuration automatique de l'utilisateur
-          try {
-            console.log("🔧 Configuration utilisateur automatique...")
-
-            // Créer/mettre à jour l'utilisateur dans la table
-            const { error: userError } = await supabase
-              .from("users")
-              .upsert({ email: user.email, updated_at: new Date().toISOString() }, { onConflict: "email" })
-
-            if (userError) {
-              console.warn("⚠️ Erreur création utilisateur:", userError.message)
-            } else {
-              console.log("✅ Utilisateur configuré dans la base")
-            }
-
-            // Définir le contexte utilisateur
-            await setUserContext(user.email)
-            console.log("✅ Contexte utilisateur défini")
-
-            // Charger les rooms
-            loadUserRooms()
-          } catch (error) {
-            console.warn("⚠️ Erreur configuration automatique:", error.message)
-            // Charger les rooms quand même
-            loadUserRooms()
-          }
-        }
       } finally {
-        isProcessing = false;
+        isProcessing = false
       }
     })
 
     return () => subscription.unsubscribe()
-  }, [mounted])
+  }, [])
 
   const loadUserRooms = async () => {
-    if (!user) return
-
+    if (!user?.email) return
     try {
-      setDebugInfo(null)
-
-      // Définir le contexte utilisateur
       await setUserContext(user.email)
-
-      // Utiliser la nouvelle fonction pour récupérer toutes les rooms accessibles
-      const { data: accessibleRooms, error: roomsError } = await supabase.rpc("get_accessible_rooms", {
-        p_user_email: user.email,
-      })
-
-      if (roomsError) {
-        console.error("❌ Erreur chargement rooms:", roomsError)
-        setDebugInfo(`Erreur: ${roomsError.message}`)
-
-        // Fallback vers l'ancienne méthode
-        const { data: fallbackData, error: fallbackError } = await supabase
-          .from("rooms")
-          .select("*")
-          .eq("owner_email", user.email)
-          .order("created_at", { ascending: false })
-
-        if (!fallbackError && fallbackData) {
-          const roomsWithAccess = fallbackData.map((room) => ({
-            ...room,
-            name: room.name || `Room ${room.code}`,
-            access_type: "owner",
-            is_owner: true,
-          }))
-          setUserRooms(roomsWithAccess)
-          setDebugInfo(`${roomsWithAccess.length} room(s) trouvée(s) (fallback)`)
-        } else if (fallbackError) {
-          setDebugInfo(`Erreur fallback: ${fallbackError.message}`)
-        }
+      const { data, error } = await supabase.rpc("get_accessible_rooms", { p_user_email: user.email })
+      if (error) {
+        console.warn("Error loading rooms:", error.message)
+        setDebugInfo(`Error: ${error.message}`)
       } else {
-        setUserRooms(accessibleRooms || [])
-        setDebugInfo(`${accessibleRooms?.length || 0} room(s) accessible(s)`)
+        setUserRooms(data || [])
       }
-    } catch (error) {
-      console.error("💥 Erreur inattendue:", error)
-      setDebugInfo(`Erreur inattendue: ${error.message}`)
+    } catch (error: any) {
+      console.error("Unexpected error loading rooms:", error)
+      setDebugInfo(`Unexpected error: ${error.message}`)
     }
   }
 

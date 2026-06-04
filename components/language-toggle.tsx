@@ -22,11 +22,9 @@ export function LanguageToggle() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => handleLanguageChange("fr")}>
-          <span className="mr-2">🇫🇷</span>
           Français
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => handleLanguageChange("en")}>
-          <span className="mr-2">🇺🇸</span>
           English
         </DropdownMenuItem>
       </DropdownMenuContent>
